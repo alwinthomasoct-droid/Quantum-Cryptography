@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="badge badge-violet">Protocol Comparison Dashboard</span>
+    <h1>BB84 vs B92 vs E91 Quantum Key Distribution</h1>
+    <p class="page-subtitle">Compare state preparation, measurement strategies, efficiency, eavesdropping signatures, and physical assumptions.</p>
+  </div>
+</div>
+
+<div class="grid-3" style="margin-bottom:1.5rem;">
+  <div class="glass-panel glow-border">
+    <span class="badge badge-cyan">1984 • Primary Protocol</span>
+    <h3>BB84 (Prepare &amp; Measure)</h3>
+    <p style="font-size:0.88rem;color:var(--text-secondary);">Uses 4 polarization states across 2 conjugate bases (+ and ×). ~50% sifting yield, ~11% Shor-Preskill QBER abort threshold.</p>
+    <a class="btn btn-primary btn-sm" href="{% url 'protocols:bb84' %}">Open BB84 Lab &rarr;</a>
+  </div>
+  <div class="glass-panel">
+    <span class="badge badge-amber">1992 • Minimal Two-State</span>
+    <h3>B92 (Non-Orthogonal)</h3>
+    <p style="font-size:0.88rem;color:var(--text-secondary);">Uses only 2 non-orthogonal states (|0⟩ and |+⟩). Bob keeps only ~25% conclusive orthogonal outcomes and discards ~75%.</p>
+    <a class="btn btn-primary btn-sm" href="{% url 'protocols:b92' %}">Open B92 Lab &rarr;</a>
+  </div>
+  <div class="glass-panel">
+    <span class="badge badge-emerald">1991 • Entanglement-Based</span>
+    <h3>E91 (Ekert Bell / CHSH)</h3>
+    <p style="font-size:0.88rem;color:var(--text-secondary);">Uses entangled singlet pairs |Ψ⁻⟩. Security verified via violation of Bell's CHSH inequality (|S| &gt; 2 up to 2√2 ≈ 2.828).</p>
+    <a class="btn btn-primary btn-sm" href="{% url 'protocols:e91' %}">Open E91 Lab &rarr;</a>
+  </div>
+</div>
+
+<div class="glass-panel">
+  <h2 style="margin-top:0;">Technical Comparison Matrix</h2>
+  <div class="data-table-wrap">
+    <table class="qtable">
+      <thead>
+        <tr>
+          <th>Feature</th><th>BB84</th><th>B92</th><th>E91</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Inventors &amp; Year</strong></td><td>Bennett &amp; Brassard (1984)</td><td>Charles Bennett (1992)</td><td>Artur Ekert (1991)</td></tr>
+        <tr><td><strong>Quantum States Sent</strong></td><td>4 states: |0⟩, |1⟩, |+⟩, |−⟩</td><td>2 non-orthogonal states: |0⟩, |+⟩</td><td>Entangled Bell singlet |Ψ⁻⟩ pairs</td></tr>
+        <tr><td><strong>Measurement Bases</strong></td><td>Alice &amp; Bob choose Z (+) or X (×)</td><td>Bob measures Z or X; keeps |1⟩ or |−⟩</td><td>3 angles each: Alice (0°,22.5°,45°), Bob (22.5°,45°,67.5°)</td></tr>
+        <tr><td><strong>Ideal Raw Yield</strong></td><td>~50% (basis match)</td><td>~25% (conclusive orthogonal clicks)</td><td>~22.2% (2 of 9 angle pairs match)</td></tr>
+        <tr><td><strong>Eve Detection Metric</strong></td><td>QBER spike (~25% under full attack)</td><td>QBER spike + loss monitoring</td><td>CHSH Bell parameter drops to |S| &le; 2</td></tr>
+        <tr><td><strong>Key Limitation</strong></td><td>Assumes ideal single-photon source &amp; auth classical channel</td><td>Sensitive to channel-loss attacks unless monitored</td><td>Requires high-fidelity entanglement distribution</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

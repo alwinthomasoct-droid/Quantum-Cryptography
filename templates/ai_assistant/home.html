@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="badge badge-violet">Context-Aware AI Quantum Tutor</span>
+    <h1>AI Teaching Assistant &amp; Voice Lab</h1>
+    <p class="page-subtitle">Ask questions by typing or voice microphone. All API keys remain strictly on the Django backend (.env).</p>
+  </div>
+  <div>
+    <span class="badge {% if gemini_configured %}badge-emerald{% else %}badge-amber{% endif %}">
+      {% if gemini_configured %}Live Gemini API Connected{% else %}Built-In Verified Tutor Mode (Set GEMINI_API_KEY in .env for live LLM){% endif %}
+    </span>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="glass-panel">
+    <h3 style="margin-top:0;">Interactive Quantum Tutor</h3>
+    <div id="page-ai-log" class="ai-messages" style="height:360px;border:1px solid var(--border-subtle);border-radius:10px;margin-bottom:0.85rem;">
+      {% for t in history_turns %}
+        <div class="ai-msg user">{{ t.user_message }}</div>
+        <div class="ai-msg bot">{{ t.assistant_reply }}</div>
+      {% empty %}
+        <div class="ai-msg bot">Ask me anything about superposition, Born rule, BB84, B92, E91 CHSH, QBER, QRNG, or AES-256-GCM!</div>
+      {% endfor %}
+    </div>
+    <form id="page-ai-form" style="display:flex;gap:0.5rem;">
+      {% csrf_token %}
+      <input id="page-ai-input" class="form-control" type="text" placeholder="Ask a quantum cryptography question..." />
+      <button class="btn btn-primary" type="submit">Ask</button>
+    </form>
+  </div>
+
+  <div class="glass-panel">
+    <h3 style="margin-top:0;">Suggested Prompts &amp; Voice Commands</h3>
+    <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-bottom:1.25rem;">
+      <button type="button" class="btn btn-secondary btn-sm quick-ask" data-q="Explain BB84 sifting, reconciliation, and privacy amplification step by step.">Explain BB84 stages</button>
+      <button type="button" class="btn btn-secondary btn-sm quick-ask" data-q="What does every symbol mean in |psi> = cos(theta/2)|0> + exp(i*phi)*sin(theta/2)|1>?">Explain Bloch equation</button>
+      <button type="button" class="btn btn-secondary btn-sm quick-ask" data-q="Why does E91 use CHSH S > 2 to detect an eavesdropper?">Explain E91 CHSH S</button>
+      <button type="button" class="btn btn-secondary btn-sm quick-ask" data-q="Give me a simple everyday analogy for quantum measurement collapse.">Analogy for collapse</button>
+    </div>
+    <div class="sci-callout">
+      <strong>Voice Navigation Commands (via Voice Ask button in top bar):</strong>
+      <ul style="margin:0.4rem 0 0;padding-left:1.2rem;font-size:0.86rem;">
+        <li>"Open BB84" / "Open B92" / "Open E91"</li>
+        <li>"Explain superposition"</li>
+        <li>"Start the simulation" / "Pause the simulation"</li>
+        <li>"Explain this graph" / "Go to the next lesson"</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const log = document.getElementById('page-ai-log');
+  const inp = document.getElementById('page-ai-input');
+
+  async function sendPageChat(q) {
+    if (!q.trim()) return;
+    const u = document.createElement('div');
+    u.className = 'ai-msg user';
+    u.textContent = q;
+    log.appendChild(u);
+
+    const b = document.createElement('div');
+    b.className = 'ai-msg bot';
+    b.textContent = 'Thinking...';
+    log.appendChild(b);
+    log.scrollTop = log.scrollHeight;
+
+    const res = await window.QSLab.postJSON('/assistant/api/chat/', {
+      message: q,
+      page_context: 'AI Quantum Teaching Assistant Page',
+    });
+    b.textContent = res.reply || res.error;
+    log.scrollTop = log.scrollHeight;
+  }
+
+  document.getElementById('page-ai-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const q = inp.value;
+    inp.value = '';
+    sendPageChat(q);
+  });
+
+  document.querySelectorAll('.quick-ask').forEach((btn) => {
+    btn.addEventListener('click', () => sendPageChat(btn.dataset.q));
+  });
+});
+</script>
+{% endblock %}

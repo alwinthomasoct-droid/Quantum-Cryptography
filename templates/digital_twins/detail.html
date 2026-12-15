@@ -1,0 +1,313 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="badge badge-cyan">Digital Twin {{ twin.num }} of 13 • Unique 3D Model ({{ twin.mode }})</span>
+    <h1>{{ twin.title }}</h1>
+    <p class="page-subtitle">{{ twin.subtitle }}</p>
+  </div>
+  <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+    <button id="twin-eli10-btn" class="btn btn-secondary btn-sm" type="button">Explain like I'm 10</button>
+    <a class="btn btn-secondary btn-sm" href="{% url 'digital_twins:index' %}">All 13 Twins</a>
+    <a class="btn btn-primary btn-sm" href="{% url 'digital_twins:detail' next_twin.slug %}">Next: Twin {{ next_twin.num }} &rarr;</a>
+  </div>
+</div>
+
+<!-- Recap Banner -->
+<div class="sci-callout" style="margin-bottom:1.1rem;border-left-color:var(--accent-violet);">
+  <strong>Recap &amp; Context:</strong> {{ twin.recap }}
+</div>
+
+<!-- Explain like I'm 10 Box (Toggleable) -->
+<div id="twin-eli10-box" class="glass-panel glow-border" style="display:none;margin-bottom:1.25rem;border-color:var(--accent-emerald);">
+  <span class="badge badge-emerald">Like You're 10 Years Old</span>
+  <p style="font-size:1.04rem;margin:0.5rem 0 0;">{{ twin.eli10 }}</p>
+</div>
+
+<!-- 3D Viewport + Live Controls -->
+<div class="grid-2" style="margin-bottom:1.25rem;">
+  <div class="glass-panel glow-border">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem;">
+      <strong>Interactive 3D Digital Twin (Twin {{ twin.num }})</strong>
+      <div style="display:flex;gap:0.35rem;">
+        <button id="twin-start-btn" class="btn btn-primary btn-sm" type="button" data-voice-action="start-sim">Start / Run</button>
+        <button id="twin-pause-btn" class="btn btn-secondary btn-sm" type="button" data-voice-action="pause-sim">Pause</button>
+        <button id="twin-step-btn" class="btn btn-secondary btn-sm" type="button">Step</button>
+        <button id="twin-reset-btn" class="btn btn-secondary btn-sm" type="button">Reset</button>
+      </div>
+    </div>
+    <div id="twin-viewport" class="twin-viewport">
+      <div class="twin-overlay-hud">
+        <span class="hud-chip">Drag to orbit • Twin {{ twin.num }} ({{ twin.mode }})</span>
+        <span class="hud-chip" id="twin-hud-status">Live Calculation Ready</span>
+      </div>
+    </div>
+    <div class="sci-callout" style="margin-top:0.85rem;">
+      <strong>What am I looking at? (Part-by-Part Visual Guide)</strong><br />
+      <span style="font-size:0.88rem;">{{ twin.what_am_i_looking_at }}</span>
+    </div>
+    <div class="sci-callout warn" style="margin-top:0.55rem;">
+      <strong>Simulation Honesty Note:</strong> Driven by live Python mathematical models in <code>simulation_engine/</code>—teaches real quantum laws &amp; cryptography without claiming physical optical photons.
+    </div>
+  </div>
+
+  <div class="glass-panel">
+    <h3 style="margin-top:0;">Live Simulation Controls &amp; Real Calculations</h3>
+    <div class="stat-card" style="margin-bottom:0.9rem;border-color:var(--accent-cyan);">
+      <span class="badge badge-cyan">Interactive Solving Mission</span>
+      <p style="font-size:0.87rem;margin:0.4rem 0 0;">{{ twin.mission }}</p>
+    </div>
+
+    <form id="twin-params-form">
+      {% if twin.mode == 'bloch_sphere' %}
+        <div class="form-group">
+          <label>Polar Angle &theta; (0°–180°): <strong id="lbl-p-theta">60</strong>°</label>
+          <input id="p-theta" type="range" min="0" max="180" value="60" class="form-control" />
+        </div>
+        <div class="form-group">
+          <label>Azimuthal Phase &phi; (0°–360°): <strong id="lbl-p-phi">0</strong>°</label>
+          <input id="p-phi" type="range" min="0" max="360" value="0" class="form-control" />
+        </div>
+      {% elif twin.mode == 'polarization' %}
+        <div class="form-group">
+          <label>Prepared Photon Angle &alpha;: <strong id="lbl-p-prep">45</strong>°</label>
+          <input id="p-prep-angle" type="range" min="0" max="135" step="45" value="45" class="form-control" />
+        </div>
+        <div class="form-group">
+          <label>Analyzer Orientation &beta;: <strong id="lbl-p-ana">0</strong>°</label>
+          <input id="p-ana-angle" type="range" min="0" max="180" step="15" value="0" class="form-control" />
+        </div>
+      {% elif twin.mode == 'measurement' %}
+        <div class="form-group">
+          <label>State |&psi;⟩</label>
+          <select id="p-prep" class="form-control">
+            <option value="+">|+⟩</option><option value="-">|−⟩</option><option value="0">|0⟩</option><option value="1">|1⟩</option><option value="+i">|+i⟩</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Measurement Basis</label>
+          <select id="p-basis" class="form-control">
+            <option value="Z">Z (+)</option><option value="X">X (×)</option><option value="Y">Y (Circular)</option>
+          </select>
+        </div>
+      {% else %}
+        <div class="form-group">
+          <label>Number of Qubits / Pairs</label>
+          <input id="p-qubits" type="number" min="16" max="512" value="64" class="form-control" />
+        </div>
+        <div class="form-group">
+          <label>Eve Interception Probability (0.0 – 1.0)</label>
+          <input id="p-eve" type="number" min="0" max="1" step="0.1" value="{% if twin.mode == 'eavesdropping' %}1.0{% else %}0.0{% endif %}" class="form-control" />
+        </div>
+        <div class="form-group">
+          <label>Channel Noise Probability (0.0 – 0.5)</label>
+          <input id="p-noise" type="number" min="0" max="0.5" step="0.01" value="{% if twin.mode == 'noise' %}0.08{% else %}0.0{% endif %}" class="form-control" />
+        </div>
+      {% endif %}
+      <button class="btn btn-primary" type="submit">Run Real Calculation</button>
+    </form>
+
+    <div id="twin-live-output" class="stat-card mono" style="margin-top:0.9rem;font-size:0.81rem;max-height:220px;overflow-y:auto;">
+      Initializing calculation...
+    </div>
+
+    <div style="margin-top:1rem;">
+      <strong>Everyday Analogy</strong>
+      <p style="font-size:0.89rem;color:var(--text-secondary);margin:0.3rem 0;">{{ twin.analogy }}</p>
+      <div class="sci-callout warn" style="margin-top:0.45rem;font-size:0.84rem;">
+        <strong>Where the analogy breaks down:</strong> {{ twin.analogy_limit }}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Storytelling, Solving Ability & Real Business Case -->
+<div class="grid-3" style="margin-bottom:1.25rem;">
+  <div class="glass-panel">
+    <span class="badge badge-amber">Storytelling Narrative</span>
+    <h3>Why This Scene Happens</h3>
+    <p style="font-size:0.9rem;">{{ twin.story }}</p>
+  </div>
+  <div class="glass-panel">
+    <span class="badge badge-cyan">Live Solving Ability</span>
+    <h3>What This Twin Solves</h3>
+    <p style="font-size:0.9rem;">{{ twin.solving_ability }}</p>
+  </div>
+  <div class="glass-panel">
+    <span class="badge badge-emerald">Real Business Case</span>
+    <h3>Enterprise &amp; Intrino Impact</h3>
+    <p style="font-size:0.9rem;">{{ twin.real_business_case }}</p>
+  </div>
+</div>
+
+<!-- Progressive Depth Layers (Simple -> Intermediate -> Expert) -->
+<div class="grid-3" style="margin-bottom:1.25rem;">
+  <div class="glass-panel">
+    <span class="badge badge-emerald">Level 1 • Simple Intuition</span>
+    <h3>For Everyone (Zero Jargon)</h3>
+    <p style="font-size:0.9rem;">{{ twin.depth_simple }}</p>
+  </div>
+  <div class="glass-panel">
+    <span class="badge badge-cyan">Level 2 • Numbers &amp; Rules</span>
+    <h3>How the Numbers Work</h3>
+    <p style="font-size:0.9rem;">{{ twin.depth_intermediate }}</p>
+  </div>
+  <div class="glass-panel">
+    <span class="badge badge-violet">Level 3 • Deep Quantum Physics</span>
+    <h3>Expert Formulation</h3>
+    <p style="font-size:0.9rem;">{{ twin.depth_expert }}</p>
+  </div>
+</div>
+
+<!-- Symbol Passport, Math, Worked Example, Myth vs Fact, Pencil Challenge -->
+<div class="grid-2" style="margin-bottom:1.25rem;">
+  <div class="glass-panel">
+    <span class="badge badge-cyan">Symbol Passport &amp; Math</span>
+    <div class="math-box">$$ {{ twin.math_latex }} $$</div>
+    <div class="data-table-wrap">
+      <table class="qtable">
+        <thead><tr><th>Symbol</th><th>Plain-English Meaning</th></tr></thead>
+        <tbody>
+          {% for s in twin.symbols %}
+          <tr><td class="mono">{{ s.sym }}</td><td>{{ s.meaning }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="sci-callout" style="margin-top:0.85rem;">
+      <strong>Step-by-Step Worked Example:</strong> {{ twin.worked_example }}
+    </div>
+  </div>
+
+  <div class="glass-panel">
+    <span class="badge badge-amber">Myth vs. Fact &amp; Self-Check</span>
+    <div class="sci-callout warn" style="margin-top:0.75rem;">
+      <strong>{{ twin.myth_vs_fact.0 }}</strong><br />
+      <span>{{ twin.myth_vs_fact.1 }}</span>
+    </div>
+
+    <div class="stat-card" style="margin-top:0.9rem;">
+      <strong style="color:var(--accent-cyan);">Pencil Challenge</strong>
+      <p style="font-size:0.9rem;margin:0.4rem 0;">{{ twin.pencil_challenge.0 }}</p>
+      <details style="cursor:pointer;">
+        <summary style="color:var(--accent-emerald);font-weight:700;font-size:0.86rem;">Show Answer &amp; Explanation</summary>
+        <p style="font-size:0.88rem;margin:0.5rem 0 0;">{{ twin.pencil_challenge.1 }}</p>
+      </details>
+    </div>
+  </div>
+</div>
+
+<!-- Part-by-Part 3D Component Deep Breakdown -->
+<div class="glass-panel">
+  <span class="badge badge-violet">Part-by-Part 3D Component Inspector</span>
+  <h3 style="margin:0.4rem 0 0.85rem;">Every Object in Twin {{ twin.num }} Explained in Detail</h3>
+  <div class="grid-2">
+    {% for comp in twin.components %}
+    <div class="stat-card" style="border-left:4px solid {{ comp.color|default:'#00e5ff' }};padding:0.85rem 1rem;">
+      <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.35rem;">
+        <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:{{ comp.color|default:'#00e5ff' }};box-shadow:0 0 8px {{ comp.color|default:'#00e5ff' }};"></span>
+        <strong style="color:var(--text-bright);font-size:0.95rem;">{{ comp.name }}</strong>
+      </div>
+      <div style="font-size:0.86rem;margin-bottom:0.3rem;"><strong>Plain-English Role:</strong> {{ comp.role|default:comp.desc }}</div>
+      <div style="font-size:0.83rem;color:var(--text-secondary);margin-bottom:0.3rem;"><strong>Physics / Crypto Meaning:</strong> {{ comp.physics|default:comp.desc }}</div>
+      <div style="font-size:0.83rem;color:var(--accent-cyan);"><strong>Live 3D Animation:</strong> {{ comp.animation|default:"Animated continuously with simulation parameters." }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const mode = "{{ twin.mode }}";
+  const vp = document.getElementById('twin-viewport');
+  const scene = window.QSLab.createTwinScene(vp, mode, {
+    eveActive: mode === 'eavesdropping',
+    thetaDeg: 60,
+    phiDeg: 0,
+  });
+
+  document.getElementById('twin-eli10-btn').addEventListener('click', () => {
+    const box = document.getElementById('twin-eli10-box');
+    box.style.display = box.style.display === 'none' ? 'block' : 'none';
+  });
+
+  async function runTwinSim() {
+    const payload = { mode };
+    if (mode === 'bloch_sphere') {
+      payload.theta = parseFloat(document.getElementById('p-theta').value);
+      payload.phi = parseFloat(document.getElementById('p-phi').value);
+      document.getElementById('lbl-p-theta').textContent = payload.theta;
+      document.getElementById('lbl-p-phi').textContent = payload.phi;
+      scene?.updateData({ thetaDeg: payload.theta, phiDeg: payload.phi });
+    } else if (mode === 'polarization') {
+      payload.prep_angle = parseFloat(document.getElementById('p-prep-angle').value);
+      payload.analyzer_angle = parseFloat(document.getElementById('p-ana-angle').value);
+      document.getElementById('lbl-p-prep').textContent = payload.prep_angle;
+      document.getElementById('lbl-p-ana').textContent = payload.analyzer_angle;
+      scene?.updateData({ prepAngleDeg: payload.prep_angle, analyzerAngleDeg: payload.analyzer_angle });
+    } else if (mode === 'measurement') {
+      payload.prep = document.getElementById('p-prep').value;
+      payload.basis = document.getElementById('p-basis').value;
+    } else {
+      payload.num_qubits = parseInt(document.getElementById('p-qubits')?.value || '64', 10);
+      payload.eve_prob = parseFloat(document.getElementById('p-eve')?.value || '0');
+      payload.noise_prob = parseFloat(document.getElementById('p-noise')?.value || '0');
+    }
+
+    const res = await window.QSLab.postJSON('/digital-twins/api/simulate/', payload);
+    const out = document.getElementById('twin-live-output');
+    const hud = document.getElementById('twin-hud-status');
+
+    if (mode === 'measurement' && res.outcome !== undefined) {
+      scene?.updateData({ outcome: res.outcome, prep: payload.prep, basis: payload.basis });
+      hud.textContent = `Collapsed to |e${res.outcome}⟩ (P0=${(res.prob_0*100).toFixed(0)}%)`;
+    } else if (res.metrics) {
+      const qber = res.metrics.qber_full_sifted_pct ?? res.metrics.qber_pct ?? 0;
+      scene?.updateData({
+        eveActive: (payload.eve_prob || 0) > 0,
+        eveProb: payload.eve_prob || 0,
+        noiseProb: payload.noise_prob || 0,
+        qberPct: qber,
+        chshS: res.metrics.chsh_s ?? 2.828,
+        transmissions: res.transmissions || [],
+      });
+      hud.textContent = res.metrics.chsh_s !== undefined
+        ? `CHSH S: ${res.metrics.chsh_s} | QBER: ${qber}%`
+        : `QBER: ${qber}%`;
+    } else if (res.quantum_model) {
+      hud.textContent = `QRNG Runs p=${res.quantum_model.runs_test.p_value} | LCG Runs p=${res.classical_prng.runs_test.p_value}`;
+    } else if (res.hops) {
+      hud.textContent = `${res.hops.length} Hops • End-to-End Relay Active`;
+    } else if (res.qkd) {
+      const qber = res.qkd.metrics.qber_estimated_pct;
+      scene?.updateData({
+        eveActive: (payload.eve_prob || 0) > 0,
+        qberPct: qber,
+        secured: !res.crypto?.error,
+      });
+      hud.textContent = res.crypto?.error ? `BLOCKED (QBER ${qber}%)` : `AES-256-GCM Sealed (QBER ${qber}%)`;
+    }
+    out.textContent = JSON.stringify(res.metrics || res.correlations || res, null, 2);
+  }
+
+  document.getElementById('twin-params-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    runTwinSim();
+  });
+  document.getElementById('p-theta')?.addEventListener('input', runTwinSim);
+  document.getElementById('p-phi')?.addEventListener('input', runTwinSim);
+  document.getElementById('p-prep-angle')?.addEventListener('input', runTwinSim);
+  document.getElementById('p-ana-angle')?.addEventListener('input', runTwinSim);
+
+  document.getElementById('twin-start-btn').addEventListener('click', () => { scene?.setPaused(false); runTwinSim(); });
+  document.getElementById('twin-pause-btn').addEventListener('click', () => scene?.setPaused(true));
+  document.getElementById('twin-step-btn').addEventListener('click', () => scene?.step());
+  document.getElementById('twin-reset-btn').addEventListener('click', () => { scene?.reset(); runTwinSim(); });
+
+  runTwinSim();
+});
+</script>
+{% endblock %}

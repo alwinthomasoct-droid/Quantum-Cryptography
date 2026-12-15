@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="badge badge-cyan">Primary Protocol • Bennett &amp; Brassard 1984</span>
+    <h1>BB84 Quantum Key Distribution Laboratory</h1>
+    <p class="page-subtitle">Switch between Learn Mode (step-by-step concepts &amp; math) and Experiment Mode (live sifting, reconciliation, privacy amplification &amp; transmission table).</p>
+  </div>
+  <div style="display:flex;gap:0.5rem;">
+    <a class="btn btn-secondary btn-sm" href="{% url 'protocols:comparison' %}">Compare Protocols</a>
+    <a class="btn btn-secondary btn-sm" href="{% url 'protocols:b92' %}">Next: B92 &rarr;</a>
+  </div>
+</div>
+
+<div class="tab-bar">
+  <button class="tab-btn active" data-tab="exp-mode" type="button">Experiment Mode (Live Simulation)</button>
+  <button class="tab-btn" data-tab="learn-mode" type="button">Learn Mode (Concepts &amp; Math)</button>
+</div>
+
+<!-- LEARN MODE -->
+<div id="learn-mode" class="tab-panel" style="display:none;">
+  <div class="grid-2">
+    <div class="glass-panel">
+      <h3>Everyday Analogy &amp; 3-Stage Walkthrough</h3>
+      <p>
+        Inspired by <strong>Reference Diagram 04</strong>, Alice acts as a transmitter sending polarized light arrows (↑ ↓ ↗ ↘)
+        down a glowing quantum tube. Eve is a hacker placing a wrong-orientation filter in the middle—collapsing photons and
+        leaving unmistakable errors that Bob detects.
+      </p>
+      <img src="{% static 'images/references/ref_04_bb84_eavesdrop.jpg' %}" alt="BB84 3-stage reference diagram" style="width:100%;border-radius:10px;border:1px solid var(--border-subtle);" />
+    </div>
+    <div class="glass-panel">
+      <h3>8-Stage Protocol Pipeline &amp; Math</h3>
+      <ol style="font-size:0.9rem;">
+        <li><strong>Random Bit &amp; Basis Generation:</strong> Alice picks bit $b_A \in \{0,1\}$ and basis $B_A \in \{+, \times\}$.</li>
+        <li><strong>State Preparation:</strong> $+$: $0\to|0\rangle, 1\to|1\rangle$; $\times$: $0\to|+\rangle, 1\to|-\rangle$.</li>
+        <li><strong>Transmission &amp; Optional Eve:</strong> Eve's intercept-resend collapses wrong-basis qubits 50% of the time.</li>
+        <li><strong>Bob Measurement:</strong> Bob independently picks $B_B \in \{+, \times\}$ and measures.</li>
+        <li><strong>Basis Sifting:</strong> Keep bits only where $B_A = B_B$ (~50% yield).</li>
+        <li><strong>QBER Check:</strong> Sacrifice sample bits: $\text{QBER} = N_{\text{err}} / N_{\text{sample}}$. Abort if $\text{QBER} &gt; 11\%$.</li>
+        <li><strong>Error Reconciliation:</strong> Parity block binary search fixes residual noise flips while counting leaked parity bits.</li>
+        <li><strong>Privacy Amplification:</strong> Universal SHA-256 hashing compresses key length by $1 - 2H_2(\text{QBER})$.</li>
+      </ol>
+      <div class="math-box">$$ \text{QBER}_{\text{Eve}} = 0.25\, p_{\text{intercept}}, \qquad L_{\text{final}} = \lfloor n_{\text{rec}}(1 - 2H_2(\text{QBER})) \rfloor - L_{\text{parity}} $$</div>
+    </div>
+  </div>
+</div>
+
+<!-- EXPERIMENT MODE -->
+<div id="exp-mode" class="tab-panel">
+  <div class="grid-2" style="margin-bottom:1.25rem;">
+    <div class="glass-panel glow-border">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.65rem;">
+        <strong>3D Optical Quantum Tube (Ref 04 Live Twin)</strong>
+        <div style="display:flex;gap:0.35rem;">
+          <button id="bb84-play" class="btn btn-secondary btn-sm" type="button" data-voice-action="start-sim">Start</button>
+          <button id="bb84-pause" class="btn btn-secondary btn-sm" type="button" data-voice-action="pause-sim">Pause</button>
+          <button id="bb84-reset" class="btn btn-secondary btn-sm" type="button">Reset</button>
+        </div>
+      </div>
+      <div id="bb84-viewport" class="twin-viewport" style="height:310px;"></div>
+      <div class="sci-callout" style="margin-top:0.7rem;font-size:0.84rem;">
+        <strong>What am I looking at?</strong> Left orange wheel = Alice's +/× encoder. Center red cone = Eve's optional tap. Right cyan wheel = Bob's sifting gate routing matching-basis bits up to the emerald Keep Vault and mismatches down to the slate Discard Bin.
+      </div>
+    </div>
+
+    <div class="glass-panel">
+      <h3 style="margin-top:0;">Configure BB84 Experiment</h3>
+      <form id="bb84-form">
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Qubits Sent (8 – 1024)</label>
+            <input id="bb84-qubits" type="number" min="8" max="1024" value="64" class="form-control" />
+          </div>
+          <div class="form-group">
+            <label>Random Seed (optional)</label>
+            <input id="bb84-seed" type="number" placeholder="Auto" class="form-control" />
+          </div>
+          <div class="form-group">
+            <label>Eve Intercept Prob (0.0 – 1.0)</label>
+            <input id="bb84-eve" type="number" min="0" max="1" step="0.1" value="0.0" class="form-control" />
+          </div>
+          <div class="form-group">
+            <label>Channel Noise Prob (0.0 – 0.5)</label>
+            <input id="bb84-noise" type="number" min="0" max="0.5" step="0.01" value="0.0" class="form-control" />
+          </div>
+        </div>
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;">
+          <button class="btn btn-primary" type="submit">Run BB84 Simulation</button>
+          <label style="font-size:0.84rem;display:flex;align-items:center;gap:0.35rem;">
+            <input id="bb84-save" type="checkbox" /> Save Run to Reports
+          </label>
+        </div>
+      </form>
+      <div id="bb84-status-banner" class="sci-callout" style="margin-top:0.9rem;">Ready.</div>
+    </div>
+  </div>
+
+  <!-- Metrics KPI Strip -->
+  <div class="grid-4" style="margin-bottom:1.25rem;" id="bb84-kpis"></div>
+
+  <!-- Stage Key Previews + Plotly Funnel -->
+  <div class="grid-2" style="margin-bottom:1.25rem;">
+    <div class="glass-panel">
+      <h3 style="margin-top:0;">Key Distillation Stages</h3>
+      <div id="bb84-keys-box" class="mono" style="font-size:0.82rem;line-height:1.75;word-break:break-all;"></div>
+    </div>
+    <div class="glass-panel">
+      <h3 style="margin-top:0;">Key Bit Yield Funnel</h3>
+      <div id="bb84-funnel-chart" style="height:240px;"></div>
+    </div>
+  </div>
+
+  <!-- Transmission Table -->
+  <div class="glass-panel">
+    <h3 style="margin-top:0;">Photon-by-Photon BB84 Transmission Table</h3>
+    <div class="data-table-wrap" style="max-height:420px;overflow-y:auto;">
+      <table class="qtable">
+        <thead>
+          <tr>
+            <th>#</th><th>Alice Bit</th><th>Alice Basis</th><th>Prepared State</th>
+            <th>Eve?</th><th>Bob Basis</th><th>Bob Meas</th><th>Matched?</th><th>Retained?</th><th>Error?</th>
+          </tr>
+        </thead>
+        <tbody id="bb84-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  // Mode tabs
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach((p) => (p.style.display = 'none'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).style.display = 'block';
+    });
+  });
+
+  const twin = window.QSLab.createTwinScene(document.getElementById('bb84-viewport'), 'bb84_experiment_rig');
+  document.getElementById('bb84-play').addEventListener('click', () => twin?.setPaused(false));
+  document.getElementById('bb84-pause').addEventListener('click', () => twin?.setPaused(true));
+  document.getElementById('bb84-reset').addEventListener('click', () => twin?.reset());
+
+  function renderBB84(data) {
+    const m = data.metrics;
+    twin?.updateData({
+      eveActive: data.parameters.eve_intercept_prob > 0,
+      qberPct: m.qber_estimated_pct,
+      transmissions: data.transmissions,
+    });
+
+    const banner = document.getElementById('bb84-status-banner');
+    banner.className = 'sci-callout ' + (m.aborted ? 'warn' : '');
+    banner.innerHTML = `<strong>${m.security_status}</strong> • Seed: <span class="mono">${data.seed}</span>` +
+      (data.saved_record_id ? ` • Saved as Report #${data.saved_record_id}` : '');
+
+    document.getElementById('bb84-kpis').innerHTML = `
+      <div class="stat-card"><div class="stat-label">Raw Qubits</div><div class="stat-value">${m.raw_transmitted}</div></div>
+      <div class="stat-card"><div class="stat-label">Sifted Bits</div><div class="stat-value">${m.sifted_length} (${(m.sifting_efficiency*100).toFixed(1)}%)</div></div>
+      <div class="stat-card"><div class="stat-label">Estimated QBER</div><div class="stat-value" style="color:${m.aborted ? '#f87171' : '#34d399'};">${m.qber_estimated_pct}%</div></div>
+      <div class="stat-card"><div class="stat-label">Final Secret Key</div><div class="stat-value">${m.final_secret_key_bits} bits</div></div>
+    `;
+
+    document.getElementById('bb84-keys-box').innerHTML = `
+      <div><strong>1. Alice Raw (preview):</strong> ${data.keys.alice_raw_preview}</div>
+      <div><strong>2. Alice Sifted:</strong> ${data.keys.alice_sifted_preview}</div>
+      <div><strong>3. Bob Sifted:</strong>   ${data.keys.bob_sifted_preview}</div>
+      <div><strong>4. Reconciled (${m.reconciled_length} bits, ${m.leaked_parity_bits} parity leaked):</strong> ${data.keys.reconciled_preview}</div>
+      <div><strong>5. Privacy-Amplified Final Key (SHA-256 hex):</strong> <span style="color:var(--accent-cyan);">${data.keys.final_key_hex || 'ABORTED / NONE'}</span></div>
+    `;
+
+    Plotly.newPlot('bb84-funnel-chart', [{
+      x: ['Raw Sent', 'Sifted', 'Reconciled', 'Final Secret'],
+      y: [m.raw_transmitted, m.sifted_length, m.reconciled_length, m.final_secret_key_bits],
+      type: 'bar',
+      marker: { color: ['#3b82f6', '#00e5ff', '#8b5cf6', m.aborted ? '#ef4444' : '#10b981'] }
+    }], {
+      margin: { t: 16, r: 16, l: 42, b: 36 },
+      paper_bgcolor: 'rgba(0,0,0,0)',
+      plot_bgcolor: 'rgba(0,0,0,0)',
+      font: { color: '#94a3b8' },
+      yaxis: { title: 'Bits' }
+    }, { displayModeBar: false });
+
+    const tbody = document.getElementById('bb84-table-body');
+    tbody.innerHTML = data.transmissions.map((tx) => `
+      <tr class="${tx.error_in_sifted ? 'row-error' : (tx.basis_match ? 'row-match' : '')}">
+        <td>${tx.index}</td>
+        <td>${tx.alice_bit}</td>
+        <td>${tx.alice_basis_symbol} (${tx.alice_basis})</td>
+        <td>${tx.prepared_ket} ${tx.prepared_arrow}</td>
+        <td>${tx.eve_intercepted ? 'YES (' + tx.eve_basis + ')' : 'No'}</td>
+        <td>${tx.bob_basis_symbol} (${tx.bob_basis})</td>
+        <td>${tx.bob_bit}</td>
+        <td>${tx.basis_match ? '✓ Match' : 'Mismatch'}</td>
+        <td>${tx.sacrificed_for_qber ? 'QBER Sample' : (tx.retained ? 'Retained' : 'Discarded')}</td>
+        <td>${tx.error_in_sifted ? 'ERROR' : 'OK'}</td>
+      </tr>
+    `).join('');
+  }
+
+  const initialData = {{ initial_json|safe }};
+  renderBB84(initialData);
+
+  document.getElementById('bb84-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const res = await window.QSLab.postJSON('/protocols/api/run-bb84/', {
+      num_qubits: parseInt(document.getElementById('bb84-qubits').value, 10),
+      eve_intercept_prob: parseFloat(document.getElementById('bb84-eve').value),
+      channel_noise_prob: parseFloat(document.getElementById('bb84-noise').value),
+      seed: document.getElementById('bb84-seed').value || null,
+      save_record: document.getElementById('bb84-save').checked,
+    });
+    renderBB84(res);
+  });
+});
+</script>
+{% endblock %}

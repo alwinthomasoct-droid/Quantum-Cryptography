@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="badge badge-cyan">Zero-to-Quantum Curriculum</span>
+    <h1>Learn Quantum Cryptography from Zero</h1>
+    <p class="page-subtitle">
+      Seven progressive modules taking you from everyday internet privacy to qubits, superposition, polarization, no-cloning, and complete Quantum Key Distribution.
+    </p>
+  </div>
+</div>
+
+<div class="grid-2">
+  {% for mod in modules %}
+  <div class="glass-panel {% if mod.slug in completed %}glow-border{% endif %}">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem;">
+      <span class="badge {% if mod.slug in completed %}badge-emerald{% else %}badge-cyan{% endif %}">
+        Module {{ mod.number }} {% if mod.slug in completed %}• Completed{% endif %}
+      </span>
+      <span style="font-size:0.78rem;color:var(--text-secondary);">Prereq: {{ mod.prerequisites }}</span>
+    </div>
+    <h2 style="margin:0 0 0.5rem;">{{ mod.title }}</h2>
+    <p style="font-size:0.89rem;color:var(--text-secondary);">{{ mod.real_world_problem|truncatewords:28 }}</p>
+    <ul style="font-size:0.84rem;padding-left:1.15rem;color:var(--text-primary);">
+      {% for obj in mod.objectives|slice:":3" %}
+        <li>{{ obj }}</li>
+      {% endfor %}
+    </ul>
+    <a class="btn btn-primary btn-sm" href="{% url 'fundamentals:module' mod.slug %}">
+      {% if mod.slug in completed %}Review Module{% else %}Start Module {{ mod.number }}{% endif %} &rarr;
+    </a>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

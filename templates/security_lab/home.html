@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="badge badge-crimson">Channel Security Laboratory</span>
+    <h1>Eavesdropping vs. Accidental Channel Noise</h1>
+    <p class="page-subtitle">Compare Ideal QKD, Natural Fiber Noise, and Intercept-Resend Eve attacks side-by-side.</p>
+  </div>
+</div>
+
+<div class="grid-2" style="margin-bottom:1.25rem;">
+  <div class="glass-panel">
+    <h3 style="margin-top:0;">Configure Comparative Experiment</h3>
+    <form id="sec-form">
+      <div class="grid-3">
+        <div class="form-group"><label>Qubits</label><input id="sec-qubits" type="number" min="32" max="1024" value="128" class="form-control" /></div>
+        <div class="form-group"><label>Noise Prob</label><input id="sec-noise" type="number" min="0" max="0.4" step="0.01" value="0.05" class="form-control" /></div>
+        <div class="form-group"><label>Eve Intercept</label><input id="sec-eve" type="number" min="0" max="1" step="0.1" value="1.0" class="form-control" /></div>
+      </div>
+      <button class="btn btn-primary" type="submit">Run 3-Scenario Comparison</button>
+      <label style="margin-left:0.65rem;font-size:0.84rem;"><input id="sec-save" type="checkbox" /> Save Report</label>
+    </form>
+    <div id="sec-distinction" class="sci-callout warn" style="margin-top:1rem;"></div>
+  </div>
+  <div class="glass-panel">
+    <h3 style="margin-top:0;">QBER Comparison Across Scenarios</h3>
+    <div id="sec-chart" style="height:260px;"></div>
+  </div>
+</div>
+
+<div class="glass-panel glow-border" style="margin-bottom:1.25rem;">
+  <strong>3D Three-Lane Quantum Channel Arena (Ideal vs. Natural Noise vs. Eve Attack)</strong>
+  <div id="sec-viewport" class="twin-viewport" style="height:240px;margin-top:0.55rem;"></div>
+  <div class="sci-callout" style="margin-top:0.65rem;font-size:0.84rem;">
+    <strong>What am I looking at?</strong> Top green rail = Ideal zero-error quantum channel. Middle amber rail = Natural thermal/birefringence noise shaking photons inside the decoherence ring. Bottom crimson rail = Eve's intercept-resend clamp snapping photons and injecting ~25% errors.
+  </div>
+</div>
+
+<div class="grid-3" id="sec-cards"></div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const secTwin = window.QSLab.createTwinScene(document.getElementById('sec-viewport'), 'security_3way_arena');
+
+  function renderSec(data) {
+    secTwin?.updateData({ noiseProb: parseFloat(document.getElementById('sec-noise').value || '0.05') });
+    document.getElementById('sec-distinction').textContent = data.scientific_distinction;
+    const sc = data.scenarios;
+    document.getElementById('sec-cards').innerHTML = sc.map((s) => `
+      <div class="glass-panel ${s.code === 'eve' ? 'glow-border' : ''}">
+        <span class="badge ${s.code === 'ideal' ? 'badge-emerald' : (s.code === 'noise' ? 'badge-amber' : 'badge-crimson')}">${s.status}</span>
+        <h3>${s.name}</h3>
+        <div class="stat-value">${s.qber_pct}% QBER</div>
+        <p style="font-size:0.86rem;color:var(--text-secondary);margin-top:0.5rem;">
+          Sifted bits: <strong>${s.sifted_length}</strong> • Final secret bits: <strong>${s.final_secret_key_bits}</strong>
+        </p>
+      </div>
+    `).join('');
+
+    Plotly.newPlot('sec-chart', [{
+      x: sc.map((s) => s.name),
+      y: sc.map((s) => s.qber_pct),
+      type: 'bar',
+      marker: { color: ['#10b981', '#f59e0b', '#ef4444'] }
+    }], {
+      margin: { t: 16, r: 16, l: 45, b: 60 },
+      paper_bgcolor: 'rgba(0,0,0,0)',
+      plot_bgcolor: 'rgba(0,0,0,0)',
+      font: { color: '#94a3b8' },
+      yaxis: { title: 'QBER (%)' },
+      shapes: [{ type: 'line', x0: -0.5, x1: 2.5, y0: 11, y1: 11, line: { color: '#00e5ff', dash: 'dash' } }]
+    }, { displayModeBar: false });
+  }
+
+  renderSec({{ initial_json|safe }});
+  document.getElementById('sec-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const res = await window.QSLab.postJSON('/security/api/compare/', {
+      num_qubits: parseInt(document.getElementById('sec-qubits').value, 10),
+      noise_prob: parseFloat(document.getElementById('sec-noise').value),
+      eve_prob: parseFloat(document.getElementById('sec-eve').value),
+      save_record: document.getElementById('sec-save').checked,
+    });
+    renderSec(res);
+  });
+});
+</script>
+{% endblock %}

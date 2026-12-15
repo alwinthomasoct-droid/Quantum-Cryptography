@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="badge badge-cyan">Quantum Randomness Laboratory</span>
+    <h1>QRNG vs. Classical Pseudorandomness</h1>
+    <p class="page-subtitle">Simulate measurement-based quantum bit generation ($|+\rangle \to Z$) and validate streams with NIST-inspired frequency &amp; runs tests.</p>
+  </div>
+</div>
+
+<div class="sci-callout warn" id="qrng-caveat"></div>
+
+<div class="grid-2" style="margin-bottom:1.25rem;">
+  <div class="glass-panel">
+    <h3 style="margin-top:0;">Generate Random Bitstream</h3>
+    <form id="qrng-form">
+      <div class="glass-panel glow-border" style="margin-bottom:1.25rem;">
+  <strong>3D Entropy Fountain (Left: Quantum Shot-Noise Scatter) vs. Classical Clockwork Spiral (Right: LCG)</strong>
+  <div id="qrng-viewport" class="twin-viewport" style="height:240px;margin-top:0.55rem;"></div>
+  <div class="sci-callout" style="margin-top:0.65rem;font-size:0.84rem;">
+    <strong>What am I looking at?</strong> Left cyan/emerald particles jump unpredictably across 3D space (modeling Born-rule |+⟩ → Z entropy). Right amber cubes march along a rigid repeating mathematical spiral (modeling deterministic LCG periodicity).
+  </div>
+</div>
+
+<div class="grid-2">
+        <div class="form-group"><label>Number of Bits (32 – 4096)</label><input id="qrng-bits" type="number" min="32" max="4096" value="256" class="form-control" /></div>
+        <div class="form-group"><label>Seed (optional)</label><input id="qrng-seed" type="number" placeholder="OS Entropy" class="form-control" /></div>
+      </div>
+      <button class="btn btn-primary" type="submit">Generate &amp; Run Statistical Tests</button>
+      <label style="margin-left:0.65rem;font-size:0.84rem;"><input id="qrng-save" type="checkbox" /> Save Report</label>
+    </form>
+    <div id="qrng-freq-chart" style="height:230px;margin-top:0.85rem;"></div>
+  </div>
+
+  <div class="glass-panel">
+    <h3 style="margin-top:0;">Statistical Test Comparison</h3>
+    <div id="qrng-stats-cards"></div>
+  </div>
+</div>
+
+<div class="glass-panel glow-border" style="margin-bottom:1.25rem;">
+  <strong>3D Entropy Fountain (Left: Quantum Shot-Noise Scatter) vs. Classical Clockwork Spiral (Right: LCG)</strong>
+  <div id="qrng-viewport" class="twin-viewport" style="height:240px;margin-top:0.55rem;"></div>
+  <div class="sci-callout" style="margin-top:0.65rem;font-size:0.84rem;">
+    <strong>What am I looking at?</strong> Left cyan/emerald particles jump unpredictably across 3D space (modeling Born-rule |+⟩ → Z entropy). Right amber cubes march along a rigid repeating mathematical spiral (modeling deterministic LCG periodicity).
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="glass-panel">
+    <h3 style="margin-top:0;">Simulated Quantum Bitstream</h3>
+    <div id="qrng-q-bits" class="mono" style="font-size:0.82rem;word-break:break-all;color:var(--accent-cyan);"></div>
+  </div>
+  <div class="glass-panel">
+    <h3 style="margin-top:0;">Classical LCG PRNG Bitstream (Notice Alternating LSB Pattern!)</h3>
+    <div id="qrng-c-bits" class="mono" style="font-size:0.82rem;word-break:break-all;color:#fbbf24;"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  window.QSLab.createTwinScene(document.getElementById('qrng-viewport'), 'qrng_entropy_lattice');
+  function renderQRNG(data) {
+    document.getElementById('qrng-caveat').textContent = data.scientific_caveat;
+    const q = data.quantum_model;
+    const c = data.classical_prng;
+
+    document.getElementById('qrng-stats-cards').innerHTML = [q, c].map((m) => `
+      <div class="stat-card" style="margin-bottom:0.8rem;">
+        <strong>${m.label}</strong>
+        <div style="font-size:0.86rem;margin-top:0.4rem;">
+          0s: <strong>${m.zeros}</strong> | 1s: <strong>${m.ones}</strong> | Shannon Entropy: <strong>${m.shannon_entropy}</strong> bits/sym | Longest 1-run: <strong>${m.longest_run_ones}</strong>
+        </div>
+        <div style="margin-top:0.45rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <span class="badge ${m.frequency_test.passed ? 'badge-emerald' : 'badge-crimson'}">
+            Monobit Freq: ${m.frequency_test.passed ? 'PASS' : 'FAIL'} (p=${m.frequency_test.p_value})
+          </span>
+          <span class="badge ${m.runs_test.passed ? 'badge-emerald' : 'badge-crimson'}">
+            Runs Test: ${m.runs_test.passed ? 'PASS' : 'FAIL'} (p=${m.runs_test.p_value})
+          </span>
+        </div>
+      </div>
+    `).join('');
+
+    document.getElementById('qrng-q-bits').textContent = q.bitstring.slice(0, 512);
+    document.getElementById('qrng-c-bits').textContent = c.bitstring.slice(0, 512);
+
+    Plotly.newPlot('qrng-freq-chart', [
+      { x: ['Zeros', 'Ones'], y: [q.zeros, q.ones], name: 'Simulated QRNG', type: 'bar', marker: { color: '#00e5ff' } },
+      { x: ['Zeros', 'Ones'], y: [c.zeros, c.ones], name: 'Classical LCG', type: 'bar', marker: { color: '#f59e0b' } },
+    ], {
+      barmode: 'group',
+      margin: { t: 16, r: 16, l: 42, b: 32 },
+      paper_bgcolor: 'rgba(0,0,0,0)',
+      plot_bgcolor: 'rgba(0,0,0,0)',
+      font: { color: '#94a3b8' },
+    }, { displayModeBar: false });
+  }
+
+  renderQRNG({{ initial_json|safe }});
+  document.getElementById('qrng-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const res = await window.QSLab.postJSON('/qrng/api/generate/', {
+      num_bits: parseInt(document.getElementById('qrng-bits').value, 10),
+      seed: document.getElementById('qrng-seed').value || null,
+      save_record: document.getElementById('qrng-save').checked,
+    });
+    renderQRNG(res);
+  });
+});
+</script>
+{% endblock %}

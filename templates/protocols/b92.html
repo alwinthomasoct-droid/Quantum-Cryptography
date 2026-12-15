@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="badge badge-amber">Two-State Protocol • Charles Bennett 1992</span>
+    <h1>B92 Quantum Key Distribution Laboratory</h1>
+    <p class="page-subtitle">Explore how two non-orthogonal states (|0⟩ and |+⟩) enable key distribution with conclusive vs inconclusive measurement filtering.</p>
+  </div>
+  <div style="display:flex;gap:0.5rem;">
+    <a class="btn btn-secondary btn-sm" href="{% url 'protocols:bb84' %}">&larr; BB84</a>
+    <a class="btn btn-primary btn-sm" href="{% url 'protocols:e91' %}">Next: E91 &rarr;</a>
+  </div>
+</div>
+
+<div class="tab-bar">
+  <button class="tab-btn active" data-tab="b92-exp" type="button">Experiment Mode</button>
+  <button class="tab-btn" data-tab="b92-learn" type="button">Learn Mode</button>
+</div>
+
+<div id="b92-learn" class="tab-panel" style="display:none;">
+  <div class="glass-panel">
+    <h3>Why Only Two States?</h3>
+    <p>
+      In BB84, Alice uses 4 states. In B92, Alice encodes bit 0 as $|0\rangle$ and bit 1 as $|+\rangle = (|0\rangle + |1\rangle)/\sqrt{2}$.
+      Because $\langle 0 | + \rangle = 1/\sqrt{2} \neq 0$, no detector can perfectly distinguish $|0\rangle$ from $|+\rangle$ on every shot.
+      Instead, Bob randomly measures in Z or X and only keeps <strong>orthogonal</strong> clicks:
+    </p>
+    <ul>
+      <li>Bob measures Z and detects $|1\rangle$: could NEVER come from $|0\rangle$, so Alice definitely sent $|+\rangle$ (bit 1)!</li>
+      <li>Bob measures X and detects $|-\rangle$: could NEVER come from $|+\rangle$, so Alice definitely sent $|0\rangle$ (bit 0)!</li>
+      <li>All $|0\rangle$ and $|+\rangle$ outcomes (~75%) are <strong>inconclusive</strong> and discarded.</li>
+    </ul>
+    <div class="math-box">$$ |\langle 0 | + \rangle|^2 = \frac{1}{2}, \qquad P(\text{conclusive}) = \frac{1}{2}\cdot\frac{1}{2} = 0.25 $$</div>
+  </div>
+</div>
+
+<div id="b92-exp" class="tab-panel">
+  <div class="grid-2" style="margin-bottom:1.25rem;">
+    <div class="glass-panel glow-border">
+      <strong>B92 Optical Simulation Twin</strong>
+      <div id="b92-viewport" class="twin-viewport" style="height:290px;margin-top:0.65rem;"></div>
+      <div class="sci-callout" style="margin-top:0.7rem;font-size:0.84rem;">
+        <strong>What am I looking at?</strong> Left 45° intersecting cyan (|0⟩) and amber (|+⟩) cones illustrate non-orthogonal overlap. Right green &amp; cyan boxes capture the ~25% conclusive orthogonal clicks (|1⟩ and |−⟩), while the bottom slate box catches the ~75% inconclusive discards.
+      </div>
+    </div>
+    <div class="glass-panel">
+      <h3 style="margin-top:0;">B92 Parameters</h3>
+      <form id="b92-form">
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Qubits Sent</label>
+            <input id="b92-qubits" type="number" min="16" max="1024" value="80" class="form-control" />
+          </div>
+          <div class="form-group">
+            <label>Seed (optional)</label>
+            <input id="b92-seed" type="number" placeholder="Auto" class="form-control" />
+          </div>
+          <div class="form-group">
+            <label>Eve Intercept Prob</label>
+            <input id="b92-eve" type="number" min="0" max="1" step="0.1" value="0.0" class="form-control" />
+          </div>
+          <div class="form-group">
+            <label>Channel Noise Prob</label>
+            <input id="b92-noise" type="number" min="0" max="0.5" step="0.01" value="0.0" class="form-control" />
+          </div>
+        </div>
+        <button class="btn btn-primary" type="submit">Run B92 Simulation</button>
+        <label style="margin-left:0.65rem;font-size:0.84rem;"><input id="b92-save" type="checkbox" /> Save Report</label>
+      </form>
+      <div id="b92-kpis" class="grid-2" style="margin-top:0.9rem;"></div>
+    </div>
+  </div>
+
+  <div class="glass-panel">
+    <h3 style="margin-top:0;">B92 Conclusive vs Inconclusive Events</h3>
+    <div class="data-table-wrap" style="max-height:380px;overflow-y:auto;">
+      <table class="qtable">
+        <thead>
+          <tr><th>#</th><th>Alice Bit</th><th>State Sent</th><th>Bob Basis</th><th>Bob Outcome</th><th>Conclusive?</th><th>Inferred Bit</th><th>Error?</th></tr>
+        </thead>
+        <tbody id="b92-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach((p) => (p.style.display = 'none'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).style.display = 'block';
+    });
+  });
+
+  const twin = window.QSLab.createTwinScene(document.getElementById('b92-viewport'), 'b92_experiment_rig');
+
+  function renderB92(data) {
+    const m = data.metrics;
+    twin?.updateData({ eveActive: data.parameters.eve_intercept_prob > 0 });
+    document.getElementById('b92-kpis').innerHTML = `
+      <div class="stat-card"><div class="stat-label">Conclusive Rate</div><div class="stat-value">${(m.conclusive_rate*100).toFixed(1)}% <span style="font-size:0.8rem;color:var(--text-secondary);">(Theory 25%)</span></div></div>
+      <div class="stat-card"><div class="stat-label">Conclusive QBER</div><div class="stat-value" style="color:${m.qber_pct > 10 ? '#f87171' : '#34d399'};">${m.qber_pct}%</div></div>
+    `;
+    document.getElementById('b92-tbody').innerHTML = data.transmissions.map((tx) => `
+      <tr class="${tx.error ? 'row-error' : (tx.conclusive ? 'row-match' : '')}">
+        <td>${tx.index}</td>
+        <td>${tx.alice_bit}</td>
+        <td>${tx.prepared_ket}</td>
+        <td>${tx.bob_basis}</td>
+        <td>${tx.bob_measurement_ket}</td>
+        <td>${tx.conclusive ? '✓ Conclusive' : 'Inconclusive'}</td>
+        <td>${tx.bob_inferred_bit === null ? '—' : tx.bob_inferred_bit}</td>
+        <td>${tx.error ? 'ERROR' : 'OK'}</td>
+      </tr>
+    `).join('');
+  }
+
+  renderB92({{ initial_json|safe }});
+  document.getElementById('b92-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const res = await window.QSLab.postJSON('/protocols/api/run-b92/', {
+      num_qubits: parseInt(document.getElementById('b92-qubits').value, 10),
+      eve_intercept_prob: parseFloat(document.getElementById('b92-eve').value),
+      channel_noise_prob: parseFloat(document.getElementById('b92-noise').value),
+      seed: document.getElementById('b92-seed').value || null,
+      save_record: document.getElementById('b92-save').checked,
+    });
+    renderB92(res);
+  });
+});
+</script>
+{% endblock %}

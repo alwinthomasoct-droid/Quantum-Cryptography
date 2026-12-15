@@ -1,0 +1,123 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ page_title }} | Quantum Secure Communication Lab</title>
+
+  <link rel="stylesheet" href="{% static 'css/qslab.css' %}" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+  {% block extra_head %}{% endblock %}
+</head>
+<body data-page-context="{{ page_context|default:page_title }}">
+
+  <header class="qslab-navbar">
+    <div class="navbar-inner">
+      <a class="brand-logo" href="{% url 'core:home' %}">
+        <span class="brand-orb">Q</span>
+        <span>QUANTUM LAB</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Main Navigation">
+        {% for item in nav_items %}
+        <div class="nav-item">
+          <a class="nav-link {% if nav_active == item.key %}active{% endif %}" href="{{ item.url }}">
+            {{ item.label }}{% if item.children %} &#9662;{% endif %}
+          </a>
+          {% if item.children %}
+          <div class="nav-dropdown">
+            {% for child in item.children %}
+              <a href="{{ child.url }}">{{ child.title }}</a>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </nav>
+
+      <div class="nav-utilities">
+        <button id="theme-toggle-btn" class="btn btn-secondary btn-sm" type="button">Light Mode</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="context-bar">
+    <div class="context-bar-inner">
+      <div class="breadcrumbs">
+        <span>Location:</span>
+        {% for bc in breadcrumbs %}
+          {% if not forloop.first %}<span class="sep">/</span>{% endif %}
+          <a href="{{ bc.url }}">{{ bc.label }}</a>
+        {% endfor %}
+      </div>
+
+      <div class="voice-toolbar">
+        <button id="tts-play-btn" class="btn btn-secondary btn-sm" type="button" title="Read page aloud">Listen</button>
+        <button id="tts-pause-btn" class="btn btn-secondary btn-sm" type="button">Pause</button>
+        <button id="tts-stop-btn" class="btn btn-secondary btn-sm" type="button">Stop</button>
+        <select id="tts-rate-select" class="form-control" style="width:auto;padding:0.25rem 0.45rem;font-size:0.76rem;" title="Voice speed">
+          <option value="0.85">0.85x</option>
+          <option value="1.0" selected>1.0x</option>
+          <option value="1.2">1.2x</option>
+          <option value="1.4">1.4x</option>
+        </select>
+        <button id="voice-mic-btn" class="btn btn-secondary btn-sm" type="button" title="Ask or navigate by voice">Voice Ask</button>
+      </div>
+
+      <div class="progress-pill-wrap">
+        <span>Learning: <strong>{{ completed_count }}/{{ total_modules }}</strong> ({{ progress_pct }}%)</span>
+        <div class="progress-track"><div class="progress-fill" style="width: {{ progress_pct }}%;"></div></div>
+        <a class="badge badge-cyan" href="{{ recommended_next.url }}">Next: {{ recommended_next.title }}</a>
+      </div>
+    </div>
+  </div>
+
+  <main class="main-container" id="main-readable-content">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Floating AI Teaching Assistant -->
+  <div class="ai-fab">
+    <button id="ai-drawer-toggle" class="btn btn-primary" type="button">AI Tutor</button>
+  </div>
+
+  <aside id="ai-drawer" class="ai-drawer" aria-label="AI Quantum Teaching Assistant">
+    <div class="ai-drawer-header">
+      <div>
+        <strong style="color:var(--accent-cyan);">AI Quantum Tutor</strong>
+        <div style="font-size:0.72rem;color:var(--text-secondary);">Context: {{ page_context|truncatechars:42 }}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:0.5rem;">
+        <label style="font-size:0.72rem;display:flex;align-items:center;gap:0.25rem;cursor:pointer;">
+          <input type="checkbox" id="ai-speak-replies" /> Speak
+        </label>
+        <button id="ai-drawer-close" class="btn btn-secondary btn-sm" type="button">&times;</button>
+      </div>
+    </div>
+    <div id="ai-drawer-messages" class="ai-messages">
+      <div class="ai-msg bot">
+        Welcome! I know you are on <strong>{{ page_context }}</strong>. Ask me to explain any equation, variable, graph, or quantum protocol step-by-step.
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.35rem;">
+        <button type="button" class="btn btn-secondary btn-sm ai-suggested-btn" data-prompt="Explain what happens on this page in simple everyday terms.">Explain simply</button>
+        <button type="button" class="btn btn-secondary btn-sm ai-suggested-btn" data-prompt="Define every mathematical variable used in this module.">Explain math</button>
+        <button type="button" class="btn btn-secondary btn-sm ai-suggested-btn" data-prompt="How does Eve get detected in BB84 vs E91?">Eve detection</button>
+      </div>
+    </div>
+    <form id="ai-drawer-form" style="padding:0.75rem;border-top:1px solid var(--border-subtle);display:flex;gap:0.5rem;">
+      {% csrf_token %}
+      <input id="ai-drawer-input" class="form-control" type="text" placeholder="Ask about qubits, QBER, BB84..." />
+      <button class="btn btn-primary btn-sm" type="submit">Send</button>
+    </form>
+  </aside>
+
+  <script src="{% static 'js/voice_and_ai.js' %}"></script>
+  <script src="{% static 'js/digital_twins_3d.js' %}"></script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="badge badge-emerald">Entanglement Protocol • Artur Ekert 1991</span>
+    <h1>E91 Entanglement &amp; CHSH Bell Test Laboratory</h1>
+    <p class="page-subtitle">Simulate singlet Bell pairs |Ψ⁻⟩, extract anti-correlated keys, and verify security via the CHSH inequality |S| &gt; 2.</p>
+  </div>
+  <div style="display:flex;gap:0.5rem;">
+    <a class="btn btn-secondary btn-sm" href="{% url 'protocols:b92' %}">&larr; B92</a>
+    <a class="btn btn-primary btn-sm" href="{% url 'security_lab:home' %}">Next: Security Lab &rarr;</a>
+  </div>
+</div>
+
+<div class="tab-bar">
+  <button class="tab-btn active" data-tab="e91-exp" type="button">Experiment Mode</button>
+  <button class="tab-btn" data-tab="e91-learn" type="button">Learn Mode</button>
+</div>
+
+<div id="e91-learn" class="tab-panel" style="display:none;">
+  <div class="glass-panel">
+    <h3>How Entanglement Detects Eve Without Alice Sending States</h3>
+    <p>
+      In E91, a central source emits entangled singlet pairs $|\Psi^-\rangle = \frac{1}{\sqrt{2}}(|01\rangle - |10\rangle)$ to Alice and Bob.
+      Alice randomly picks from angles $a_1=0^\circ, a_2=22.5^\circ, a_3=45^\circ$; Bob picks from $b_1=22.5^\circ, b_2=45^\circ, b_3=67.5^\circ$.
+      Matched angles $(a_2, b_1)$ and $(a_3, b_2)$ generate raw key bits (Bob flips his bit because singlets are anti-correlated).
+      Mismatched angles evaluate the CHSH correlation parameter:
+    </p>
+    <div class="math-box">$$ S = |E(a_1, b_1) - E(a_1, b_3) + E(a_3, b_1) + E(a_3, b_3)| $$</div>
+    <p>
+      Classical local hidden-variable models (including an intercept-resend Eve) obey Bell's bound $|S| \le 2$, whereas quantum mechanics predicts $S = 2\sqrt{2} \approx 2.8284$.
+      <em>Educational caveat: This is a Monte Carlo quantum-optics simulation of singlet statistics, not physical entangled photons.</em>
+    </p>
+  </div>
+</div>
+
+<div id="e91-exp" class="tab-panel">
+  <div class="grid-2" style="margin-bottom:1.25rem;">
+    <div class="glass-panel glow-border">
+      <strong>3D Entangled Pair Emitter Twin</strong>
+      <div id="e91-viewport" class="twin-viewport" style="height:290px;margin-top:0.65rem;"></div>
+      <div class="sci-callout" style="margin-top:0.7rem;font-size:0.84rem;">
+        <strong>What am I looking at?</strong> Left cyan 3-ring carousel (0°, 22.5°, 45°) &amp; right emerald 3-ring carousel (22.5°, 45°, 67.5°) measure twin photons from the central singlet crystal. The overhead CHSH Bell Arch glows emerald when |S| &gt; 2 and snaps crimson if Eve breaks entanglement.
+      </div>
+    </div>
+    <div class="glass-panel">
+      <h3 style="margin-top:0;">E91 Parameters</h3>
+      <form id="e91-form">
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Entangled Pairs (36 – 3000)</label>
+            <input id="e91-pairs" type="number" min="36" max="3000" value="400" class="form-control" />
+          </div>
+          <div class="form-group">
+            <label>Seed (optional)</label>
+            <input id="e91-seed" type="number" placeholder="Auto" class="form-control" />
+          </div>
+          <div class="form-group">
+            <label>Eve Intercept Prob</label>
+            <input id="e91-eve" type="number" min="0" max="1" step="0.1" value="0.0" class="form-control" />
+          </div>
+          <div class="form-group">
+            <label>Channel Noise Prob</label>
+            <input id="e91-noise" type="number" min="0" max="0.5" step="0.01" value="0.0" class="form-control" />
+          </div>
+        </div>
+        <button class="btn btn-primary" type="submit">Run E91 Simulation</button>
+        <label style="margin-left:0.65rem;font-size:0.84rem;"><input id="e91-save" type="checkbox" /> Save Report</label>
+      </form>
+      <div id="e91-verdict" class="sci-callout" style="margin-top:0.85rem;"></div>
+    </div>
+  </div>
+
+  <div class="grid-4" id="e91-kpis" style="margin-bottom:1.25rem;"></div>
+
+  <div class="grid-2">
+    <div class="glass-panel">
+      <h3 style="margin-top:0;">CHSH Correlation Terms</h3>
+      <div id="e91-corr-chart" style="height:260px;"></div>
+    </div>
+    <div class="glass-panel">
+      <h3 style="margin-top:0;">Sample Pair Events</h3>
+      <div class="data-table-wrap" style="max-height:260px;overflow-y:auto;">
+        <table class="qtable">
+          <thead><tr><th>#</th><th>Alice</th><th>Bob</th><th>Outcomes</th><th>Key?</th></tr></thead>
+          <tbody id="e91-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach((p) => (p.style.display = 'none'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).style.display = 'block';
+    });
+  });
+
+  const twin = window.QSLab.createTwinScene(document.getElementById('e91-viewport'), 'e91_experiment_rig');
+
+  function renderE91(data) {
+    const m = data.metrics;
+    twin?.updateData({
+      chshS: m.chsh_s,
+      eveActive: data.parameters.eve_intercept_prob > 0,
+    });
+    const v = document.getElementById('e91-verdict');
+    v.className = 'sci-callout ' + (m.bell_violated ? '' : 'warn');
+    v.innerHTML = `<strong>${m.security_verdict}</strong> • CHSH S = <strong>${m.chsh_s}</strong> (Classical limit = 2.0, Quantum max = 2.8284)`;
+
+    document.getElementById('e91-kpis').innerHTML = `
+      <div class="stat-card"><div class="stat-label">CHSH Parameter S</div><div class="stat-value" style="color:${m.bell_violated ? '#34d399' : '#f87171'};">${m.chsh_s}</div></div>
+      <div class="stat-card"><div class="stat-label">Key Bits Extracted</div><div class="stat-value">${m.sifted_key_length}</div></div>
+      <div class="stat-card"><div class="stat-label">Key QBER</div><div class="stat-value">${m.qber_pct}%</div></div>
+      <div class="stat-card"><div class="stat-label">Bell Violation</div><div class="stat-value">${m.bell_violated ? 'YES' : 'NO'}</div></div>
+    `;
+
+    const c = data.correlations;
+    Plotly.newPlot('e91-corr-chart', [{
+      x: Object.keys(c),
+      y: Object.values(c),
+      type: 'bar',
+      marker: { color: ['#00e5ff', '#8b5cf6', '#3b82f6', '#06b6d4', '#10b981', '#10b981'] }
+    }], {
+      margin: { t: 14, r: 14, l: 42, b: 60 },
+      paper_bgcolor: 'rgba(0,0,0,0)',
+      plot_bgcolor: 'rgba(0,0,0,0)',
+      font: { color: '#94a3b8' },
+      yaxis: { range: [-1.05, 1.05], title: 'Correlation E' }
+    }, { displayModeBar: false });
+
+    document.getElementById('e91-tbody').innerHTML = data.events.slice(0, 50).map((ev) => `
+      <tr class="${ev.matched_for_key ? (ev.bit_match ? 'row-match' : 'row-error') : ''}">
+        <td>${ev.index}</td>
+        <td>${ev.alice_setting}</td>
+        <td>${ev.bob_setting}</td>
+        <td>(${ev.alice_outcome}, ${ev.bob_outcome})</td>
+        <td>${ev.matched_for_key ? (ev.bit_match ? 'Key Match' : 'Error') : 'CHSH Test'}</td>
+      </tr>
+    `).join('');
+  }
+
+  renderE91({{ initial_json|safe }});
+  document.getElementById('e91-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const res = await window.QSLab.postJSON('/protocols/api/run-e91/', {
+      num_pairs: parseInt(document.getElementById('e91-pairs').value, 10),
+      eve_intercept_prob: parseFloat(document.getElementById('e91-eve').value),
+      channel_noise_prob: parseFloat(document.getElementById('e91-noise').value),
+      seed: document.getElementById('e91-seed').value || null,
+      save_record: document.getElementById('e91-save').checked,
+    });
+    renderE91(res);
+  });
+});
+</script>
+{% endblock %}

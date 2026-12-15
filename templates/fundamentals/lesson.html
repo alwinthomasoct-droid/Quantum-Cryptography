@@ -1,0 +1,393 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="badge badge-cyan">Module {{ module.number }} of 7 {% if is_completed %}• Completed{% endif %}</span>
+    <h1>{{ module.title }}</h1>
+    <p class="page-subtitle">Prerequisites: {{ module.prerequisites }}</p>
+  </div>
+  <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+    <button id="lesson-eli10-btn" class="btn btn-secondary btn-sm" type="button">Explain like I'm 10</button>
+    {% if next_module %}
+      <a id="next-lesson-link" class="btn btn-primary btn-sm" href="{% url 'fundamentals:module' next_module.slug %}">Next: {{ next_module.short_title }} &rarr;</a>
+    {% else %}
+      <a id="next-lesson-link" class="btn btn-primary btn-sm" href="{% url 'protocols:bb84' %}">Proceed to BB84 Lab &rarr;</a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Toggleable Explain Like I'm 10 Box -->
+<div id="lesson-eli10-box" class="glass-panel glow-border" style="display:none;margin-bottom:1.25rem;border-color:var(--accent-emerald);">
+  <span class="badge badge-emerald">Like You're 10 Years Old</span>
+  <p style="font-size:1.02rem;margin:0.5rem 0 0;">{{ module.eli10 }}</p>
+</div>
+
+<!-- Learning Objectives -->
+<div class="glass-panel" style="margin-bottom:1.25rem;">
+  <h3 style="margin-top:0;">Learning Objectives</h3>
+  <ul style="margin-bottom:0;">
+    {% for obj in module.objectives %}
+      <li>{{ obj }}</li>
+    {% endfor %}
+  </ul>
+</div>
+
+<!-- Steps 1 & 2: Everyday Problem & Analogy -->
+<div class="grid-2" style="margin-bottom:1.25rem;">
+  <div class="glass-panel">
+    <span class="badge badge-amber">Level 1 • Real-World Problem</span>
+    <h3>Why This Matters</h3>
+    <p>{{ module.real_world_problem }}</p>
+  </div>
+  <div class="glass-panel">
+    <span class="badge badge-violet">Level 1 • Everyday Analogy</span>
+    <h3>Intuitive Picture</h3>
+    <p>{{ module.analogy }}</p>
+    <div class="sci-callout warn">
+      <strong>Where the analogy stops matching real quantum physics:</strong> {{ module.analogy_limit }}
+    </div>
+  </div>
+</div>
+
+<!-- Step 3 & 8: Interactive Visual Digital Twin -->
+<div class="glass-panel glow-border" style="margin-bottom:1.25rem;">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:0.85rem;">
+    <div>
+      <span class="badge badge-cyan">Level 2 &amp; 5 • Interactive Digital Twin</span>
+      <h3 style="margin:0.35rem 0 0;">Live Quantum Concept Explorer</h3>
+    </div>
+    <div style="display:flex;gap:0.4rem;">
+      <button id="lesson-twin-play" class="btn btn-secondary btn-sm" type="button" data-voice-action="start-sim">Start</button>
+      <button id="lesson-twin-pause" class="btn btn-secondary btn-sm" type="button" data-voice-action="pause-sim">Pause</button>
+      <button id="lesson-twin-reset" class="btn btn-secondary btn-sm" type="button">Reset</button>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div>
+      <div id="lesson-twin-viewport" class="twin-viewport" style="height:330px;"></div>
+      <div class="sci-callout" style="margin-top:0.75rem;">
+        <strong>What am I looking at?</strong> {{ module.what_am_i_looking_at }}
+      </div>
+    </div>
+
+    <div id="lesson-interactive-controls">
+      {% if module.twin_type == "bloch_sphere" or module.twin_type == "bit_vs_qubit" %}
+        <h4>Interactive Qubit State Controls</h4>
+        <div class="form-group">
+          <label>Polar Angle &theta; (degrees): <strong id="lbl-theta">60</strong>&deg;</label>
+          <input id="ctrl-theta" type="range" min="0" max="180" value="60" class="form-control" />
+        </div>
+        <div class="form-group">
+          <label>Relative Phase &phi; (degrees): <strong id="lbl-phi">0</strong>&deg;</label>
+          <input id="ctrl-phi" type="range" min="0" max="360" value="0" class="form-control" />
+        </div>
+        <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.85rem;">
+          <button type="button" class="btn btn-secondary btn-sm preset-ket" data-th="0" data-ph="0">|0⟩</button>
+          <button type="button" class="btn btn-secondary btn-sm preset-ket" data-th="180" data-ph="0">|1⟩</button>
+          <button type="button" class="btn btn-secondary btn-sm preset-ket" data-th="90" data-ph="0">|+⟩</button>
+          <button type="button" class="btn btn-secondary btn-sm preset-ket" data-th="90" data-ph="180">|−⟩</button>
+          <button type="button" class="btn btn-secondary btn-sm preset-ket" data-th="90" data-ph="90">|+i⟩</button>
+        </div>
+        <div id="bloch-live-readout" class="stat-card mono" style="font-size:0.85rem;">Loading qubit state...</div>
+
+      {% elif module.twin_type == "measurement_station" %}
+        <h4>Quantum Measurement Station</h4>
+        <div class="form-group">
+          <label>Prepared Incoming State</label>
+          <select id="meas-prep" class="form-control">
+            <option value="0">|0⟩ (0° Z)</option>
+            <option value="1">|1⟩ (90° Z)</option>
+            <option value="+" selected>|+⟩ (45° X)</option>
+            <option value="-">|−⟩ (135° X)</option>
+            <option value="+i">|+i⟩ (Circular Y)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Bob's Detector Basis</label>
+          <select id="meas-basis" class="form-control">
+            <option value="Z" selected>Rectilinear Z {|0⟩, |1⟩}</option>
+            <option value="X">Diagonal X {|+⟩, |−⟩}</option>
+            <option value="Y">Circular Y {|+i⟩, |−i⟩}</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:0.5rem;">
+          <button id="btn-meas-1" class="btn btn-primary btn-sm" type="button">Measure 1 Shot</button>
+          <button id="btn-meas-100" class="btn btn-secondary btn-sm" type="button">Measure 100 Shots</button>
+        </div>
+        <div id="meas-readout" class="stat-card mono" style="margin-top:0.85rem;font-size:0.85rem;">Click Measure to collapse state.</div>
+
+      {% elif module.twin_type == "polarization_lab" %}
+        <h4>Photon Polarization Bench</h4>
+        <div class="form-group">
+          <label>Alice Prepared Angle &alpha;: <strong id="lbl-prep-pol">45</strong>&deg;</label>
+          <input id="ctrl-prep-pol" type="range" min="0" max="135" step="45" value="45" class="form-control" />
+        </div>
+        <div class="form-group">
+          <label>Bob Polarizer Angle &beta;: <strong id="lbl-ana-pol">0</strong>&deg;</label>
+          <input id="ctrl-ana-pol" type="range" min="0" max="180" step="15" value="0" class="form-control" />
+        </div>
+        <div id="pol-readout" class="stat-card mono" style="font-size:0.85rem;">Calculating Malus's law...</div>
+
+      {% elif module.twin_type == "no_cloning" %}
+        <h4>Intercept-Disturbance (No-Cloning) Tester</h4>
+        <div class="form-group">
+          <label>Alice Preparation Basis</label>
+          <select id="nc-basis" class="form-control">
+            <option value="X">Diagonal X {|+⟩, |−⟩}</option>
+            <option value="Z">Rectilinear Z {|0⟩, |1⟩}</option>
+          </select>
+        </div>
+        <button id="btn-nc-run" class="btn btn-primary btn-sm" type="button">Simulate 100 Eavesdrop Attempts</button>
+        <div id="nc-readout" class="stat-card mono" style="margin-top:0.85rem;font-size:0.85rem;">Run experiment to measure disturbance rate (~25%).</div>
+
+      {% else %}
+        <h4>Communication &amp; Eavesdropping Toggle</h4>
+        <p style="font-size:0.88rem;color:var(--text-secondary);">
+          Toggle Eve's interceptor device on the channel to observe how unencrypted or intercepted signals behave compared to quantum key distribution.
+        </p>
+        <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;margin-bottom:0.85rem;">
+          <input id="lesson-eve-toggle" type="checkbox" /> Enable Eve Interceptor on Channel
+        </label>
+        <div id="lesson-channel-status" class="stat-card mono" style="font-size:0.85rem;">
+          Channel clean: Alice transmits photons undisturbed to Bob.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Progressive Depth Layers (Simple -> Intermediate -> Expert) -->
+<div class="grid-3" style="margin-bottom:1.25rem;">
+  <div class="glass-panel">
+    <span class="badge badge-emerald">Depth 1 • Plain English</span>
+    <h3>Simple Intuition</h3>
+    <p style="font-size:0.9rem;">{{ module.depth_simple }}</p>
+  </div>
+  <div class="glass-panel">
+    <span class="badge badge-cyan">Depth 2 • Numbers &amp; Rules</span>
+    <h3>Quantitative Picture</h3>
+    <p style="font-size:0.9rem;">{{ module.depth_intermediate }}</p>
+  </div>
+  <div class="glass-panel">
+    <span class="badge badge-violet">Depth 3 • Expert Formulation</span>
+    <h3>Deep Quantum Physics</h3>
+    <p style="font-size:0.9rem;">{{ module.depth_expert }}</p>
+  </div>
+</div>
+
+<!-- Myth vs Fact & Pencil Challenge -->
+<div class="grid-2" style="margin-bottom:1.25rem;">
+  <div class="glass-panel">
+    <span class="badge badge-amber">Myth vs. Fact</span>
+    <div class="sci-callout warn" style="margin-top:0.75rem;">
+      <strong>{{ module.myth_vs_fact.0 }}</strong><br />
+      <span>{{ module.myth_vs_fact.1 }}</span>
+    </div>
+  </div>
+  <div class="glass-panel">
+    <span class="badge badge-cyan">Pencil Challenge</span>
+    <p style="font-size:0.92rem;margin:0.6rem 0;">{{ module.pencil_challenge.0 }}</p>
+    <details style="cursor:pointer;">
+      <summary style="color:var(--accent-emerald);font-weight:700;font-size:0.86rem;">Show Answer &amp; Explanation</summary>
+      <p style="font-size:0.88rem;margin:0.5rem 0 0;">{{ module.pencil_challenge.1 }}</p>
+    </details>
+  </div>
+</div>
+
+<!-- Steps 4, 5, 6, 7: Scientific Concept, Mathematical Foundation, Symbols & Worked Example -->
+<div class="grid-2" style="margin-bottom:1.25rem;">
+  <div class="glass-panel">
+    <span class="badge badge-emerald">Level 3 • Scientific Concept</span>
+    <h3>Physical Principles</h3>
+    <p>{{ module.scientific_concept }}</p>
+    <div class="sci-callout">
+      <strong>Connection to Full QKD System:</strong> {{ module.system_connection }}
+    </div>
+  </div>
+
+  <div class="glass-panel">
+    <span class="badge badge-cyan">Level 4 • Mathematical Foundation</span>
+    <h3>Equations &amp; Variable Definitions</h3>
+    <div class="math-box">$$ {{ module.math_latex }} $$</div>
+    <div class="data-table-wrap">
+      <table class="qtable">
+        <thead><tr><th>Symbol</th><th>Definition</th></tr></thead>
+        <tbody>
+          {% for s in module.symbols %}
+          <tr>
+            <td class="mono">\({{ s.sym }}\)</td>
+            <td>{{ s.meaning }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="sci-callout" style="margin-top:0.9rem;">
+      <strong>Worked Numerical Example:</strong> {{ module.worked_example }}
+    </div>
+  </div>
+</div>
+
+<!-- Step 9: Knowledge Check Quiz -->
+<div class="glass-panel glow-border">
+  <span class="badge badge-violet">Knowledge Check</span>
+  <h3 style="margin-top:0.4rem;">Verify Your Understanding to Complete Module {{ module.number }}</h3>
+  <form id="lesson-quiz-form">
+    {% csrf_token %}
+    {% for q in module.quiz %}
+    <div style="margin-bottom:1rem;padding:0.85rem;border:1px solid var(--border-subtle);border-radius:10px;">
+      <p style="margin:0 0 0.5rem;font-weight:600;">{{ forloop.counter }}. {{ q.question }}</p>
+      {% for opt in q.options %}
+      <label style="display:block;margin:0.3rem 0;cursor:pointer;font-size:0.9rem;">
+        <input type="radio" name="{{ q.id }}" value="{{ forloop.counter0 }}" required /> {{ opt }}
+      </label>
+      {% endfor %}
+      <div id="feedback-{{ q.id }}" style="font-size:0.84rem;margin-top:0.4rem;"></div>
+    </div>
+    {% endfor %}
+    <button class="btn btn-primary" type="submit">Check Answers &amp; Mark Complete</button>
+  </form>
+  <div id="quiz-summary" style="margin-top:0.85rem;font-weight:700;"></div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const twinType = "{{ module.twin_type }}";
+  const viewport = document.getElementById('lesson-twin-viewport');
+  const sceneModeMap = {
+    'network_eavesdrop': 'network_eavesdrop',
+    'bit_vs_qubit': 'bit_vs_qubit',
+    'bloch_sphere': 'superposition_waves',
+    'measurement_station': 'measurement_compass',
+    'polarization_lab': 'polarization_sunglasses',
+    'no_cloning': 'no_cloning',
+    'complete_qkd': 'qkd_5stage_assembly',
+  };
+  const sceneMode = sceneModeMap[twinType] || 'complete_qkd';
+  const twin = window.QSLab.createTwinScene(viewport, sceneMode, { thetaDeg: 60, phiDeg: 0 });
+
+  document.getElementById('lesson-eli10-btn')?.addEventListener('click', () => {
+    const box = document.getElementById('lesson-eli10-box');
+    box.style.display = box.style.display === 'none' ? 'block' : 'none';
+  });
+
+  document.getElementById('lesson-twin-play')?.addEventListener('click', () => twin?.setPaused(false));
+  document.getElementById('lesson-twin-pause')?.addEventListener('click', () => twin?.setPaused(true));
+  document.getElementById('lesson-twin-reset')?.addEventListener('click', () => twin?.reset());
+
+  // Bloch Controls
+  const thEl = document.getElementById('ctrl-theta');
+  const phEl = document.getElementById('ctrl-phi');
+  async function updateBloch() {
+    if (!thEl || !phEl) return;
+    const th = parseFloat(thEl.value);
+    const ph = parseFloat(phEl.value);
+    document.getElementById('lbl-theta').textContent = th;
+    document.getElementById('lbl-phi').textContent = ph;
+    twin?.updateData({ thetaDeg: th, phiDeg: ph });
+    const r = await fetch(`/learn/api/bloch/?theta=${th}&phi=${ph}`);
+    const d = await r.json();
+    document.getElementById('bloch-live-readout').innerHTML =
+      `Bloch Vector: (${d.x}, ${d.y}, ${d.z})<br>` +
+      `α = ${d.alpha.re} + ${d.alpha.im}i | β = ${d.beta.re} + ${d.beta.im}i<br>` +
+      `P(|0⟩) = ${(d.prob_0 * 100).toFixed(1)}% | P(|1⟩) = ${(d.prob_1 * 100).toFixed(1)}% | Norm² = ${d.norm_squared}`;
+  }
+  if (thEl && phEl) {
+    thEl.addEventListener('input', updateBloch);
+    phEl.addEventListener('input', updateBloch);
+    document.querySelectorAll('.preset-ket').forEach((b) => {
+      b.addEventListener('click', () => {
+        thEl.value = b.dataset.th;
+        phEl.value = b.dataset.ph;
+        updateBloch();
+      });
+    });
+    updateBloch();
+  }
+
+  // Measurement Station
+  async function runMeas(shots) {
+    const prep = document.getElementById('meas-prep').value;
+    const basis = document.getElementById('meas-basis').value;
+    const r = await fetch(`/learn/api/measure/?prep=${encodeURIComponent(prep)}&basis=${basis}&shots=${shots}`);
+    const d = await r.json();
+    twin?.updateData({ outcome: d.last_outcome });
+    document.getElementById('meas-readout').innerHTML =
+      `State |${d.prep}⟩ measured in ${d.basis}-basis (${d.shots} shots):<br>` +
+      `Theoretical: P(0)=${(d.theoretical_prob_0*100).toFixed(1)}%, P(1)=${(d.theoretical_prob_1*100).toFixed(1)}%<br>` +
+      `Observed clicks: 0 → ${d.count_0} times | 1 → ${d.count_1} times (Last outcome: ${d.last_outcome})`;
+  }
+  document.getElementById('btn-meas-1')?.addEventListener('click', () => runMeas(1));
+  document.getElementById('btn-meas-100')?.addEventListener('click', () => runMeas(100));
+
+  // Polarization Bench
+  const pPol = document.getElementById('ctrl-prep-pol');
+  const aPol = document.getElementById('ctrl-ana-pol');
+  async function updatePol() {
+    if (!pPol || !aPol) return;
+    document.getElementById('lbl-prep-pol').textContent = pPol.value;
+    document.getElementById('lbl-ana-pol').textContent = aPol.value;
+    twin?.updateData({ prepAngleDeg: parseFloat(pPol.value), analyzerAngleDeg: parseFloat(aPol.value) });
+    const r = await fetch(`/learn/api/polarization/?prep_angle=${pPol.value}&analyzer_angle=${aPol.value}`);
+    const d = await r.json();
+    document.getElementById('pol-readout').innerHTML =
+      `Δθ = ${d.angle_diff_deg}°<br>` +
+      `P(Aligned Pass) = cos²(Δθ) = ${(d.prob_aligned_0*100).toFixed(2)}%<br>` +
+      `P(Orthogonal Deflect) = sin²(Δθ) = ${(d.prob_orthogonal_1*100).toFixed(2)}%`;
+  }
+  if (pPol && aPol) {
+    pPol.addEventListener('input', updatePol);
+    aPol.addEventListener('input', updatePol);
+    updatePol();
+  }
+
+  // No-cloning tester
+  document.getElementById('btn-nc-run')?.addEventListener('click', async () => {
+    const basis = document.getElementById('nc-basis').value;
+    const r = await fetch(`/learn/api/no-cloning/?basis=${basis}&bit=0&trials=100`);
+    const d = await r.json();
+    document.getElementById('nc-readout').innerHTML =
+      `100 unknown qubits (${d.prep_basis}-basis) intercepted randomly:<br>` +
+      `Observed disturbance at Bob: <strong>${(d.disturbance_rate*100).toFixed(1)}%</strong> (Theory: 25.0%)`;
+  });
+
+  // Eve toggle for Module 1 & 7
+  document.getElementById('lesson-eve-toggle')?.addEventListener('change', (e) => {
+    const active = e.target.checked;
+    twin?.updateData({ eveActive: active });
+    document.getElementById('lesson-channel-status').textContent = active
+      ? 'WARNING: Eve Interceptor Active! Incompatible measurements collapse quantum states (~25% QBER).'
+      : 'Channel clean: Alice transmits photons undisturbed to Bob.';
+  });
+
+  // Quiz Submission
+  document.getElementById('lesson-quiz-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const answers = {};
+    for (const [k, v] of fd.entries()) {
+      if (k !== 'csrfmiddlewaretoken') answers[k] = parseInt(v, 10);
+    }
+    const res = await window.QSLab.postJSON('/learn/api/quiz-submit/', {
+      slug: "{{ module.slug }}",
+      answers,
+    });
+    res.results?.forEach((item) => {
+      const fb = document.getElementById(`feedback-${item.id}`);
+      if (fb) {
+        fb.style.color = item.correct ? '#34d399' : '#f87171';
+        fb.textContent = (item.correct ? '✓ Correct: ' : '✗ Incorrect: ') + item.explanation;
+      }
+    });
+    const sumEl = document.getElementById('quiz-summary');
+    sumEl.style.color = res.passed ? '#34d399' : '#fbbf24';
+    sumEl.textContent = res.passed
+      ? `Score ${res.score}/${res.total} — Module marked complete! (${res.completed_count}/7 modules done)`
+      : `Score ${res.score}/${res.total} — Review explanations above and try again to complete this module.`;
+  });
+});
+</script>
+{% endblock %}

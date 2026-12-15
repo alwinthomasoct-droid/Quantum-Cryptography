@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="badge badge-violet">Experiment Comparison</span>
+    <h1>Side-by-Side Experiment Analysis</h1>
+    <p class="page-subtitle">Select saved runs to compare parameters, random seeds, QBER, and final key yields.</p>
+  </div>
+  <a class="btn btn-secondary btn-sm" href="{% url 'reports:dashboard' %}">&larr; Back to Reports</a>
+</div>
+
+<div class="glass-panel" style="margin-bottom:1.25rem;">
+  <form method="get" style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:flex-end;">
+    <div class="form-group" style="margin-bottom:0;min-width:260px;">
+      <label>Select Experiments (Hold Ctrl/Cmd to pick 2–4)</label>
+      <select name="ids" multiple class="form-control" size="4">
+        {% for r in all_records %}
+          <option value="{{ r.id }}">#{{ r.id }} [{{ r.protocol }}] {{ r.title }} (QBER={{ r.qber_pct }}%)</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-primary" type="submit">Compare Selected</button>
+  </form>
+</div>
+
+{% if selected_records %}
+<div class="glass-panel">
+  <div class="data-table-wrap">
+    <table class="qtable">
+      <thead>
+        <tr>
+          <th>Metric</th>
+          {% for r in selected_records %}
+            <th>#{{ r.id }} {{ r.protocol }} ({{ r.title|truncatechars:26 }})</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Seed</strong></td>{% for r in selected_records %}<td class="mono">{{ r.seed }}</td>{% endfor %}</tr>
+        <tr><td><strong>Qubits / Pairs</strong></td>{% for r in selected_records %}<td>{{ r.num_qubits }}</td>{% endfor %}</tr>
+        <tr><td><strong>Noise Prob</strong></td>{% for r in selected_records %}<td>{{ r.noise_prob }}</td>{% endfor %}</tr>
+        <tr><td><strong>Eve Prob</strong></td>{% for r in selected_records %}<td>{{ r.eve_prob }}</td>{% endfor %}</tr>
+        <tr><td><strong>Sifted Length</strong></td>{% for r in selected_records %}<td>{{ r.sifted_length }}</td>{% endfor %}</tr>
+        <tr><td><strong>QBER (%)</strong></td>{% for r in selected_records %}<td><strong>{{ r.qber_pct }}%</strong></td>{% endfor %}</tr>
+        <tr><td><strong>Final Key Bits</strong></td>{% for r in selected_records %}<td>{{ r.final_key_bits }}</td>{% endfor %}</tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

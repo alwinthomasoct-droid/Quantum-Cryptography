@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="badge badge-cyan">13 Interactive Digital Twins • 28 Unique 3D Engines Across Lab</span>
+    <h1>Digital Twin Laboratory</h1>
+    <p class="page-subtitle">
+      Every digital twin renders a 100% unique 3D model and custom animation connected directly to the Python quantum simulation engine—complete with Start, Pause, Step, Reset, part-by-part component breakdowns, Explain-Like-I'm-10 analogies, and progressive physics depth.
+    </p>
+  </div>
+</div>
+
+<div class="grid-3">
+  {% for t in twins %}
+  <div class="glass-panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+      <span class="badge badge-cyan">Twin {{ t.num }}</span>
+      <span style="font-size:0.75rem;color:var(--text-secondary);">Mode: {{ t.mode }}</span>
+    </div>
+    <h3 style="margin:0.25rem 0;">{{ t.title }}</h3>
+    <p style="font-size:0.86rem;color:var(--text-secondary);">{{ t.subtitle }}</p>
+    <p style="font-size:0.84rem;">{{ t.beginner_summary|truncatewords:20 }}</p>
+    <a class="btn btn-primary btn-sm" href="{% url 'digital_twins:detail' t.slug %}">Launch Digital Twin {{ t.num }} &rarr;</a>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

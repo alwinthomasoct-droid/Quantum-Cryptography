@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="badge badge-cyan">Trusted-Node Relay Simulation</span>
+    <h1>Trusted-Node QKD Network Laboratory</h1>
+    <p class="page-subtitle">Explore how intermediate trusted relays (like Charlie between Alice and Bob in Reference Image 03) extend QKD distance — and why they introduce classical trust assumptions.</p>
+  </div>
+</div>
+
+<div class="grid-2" style="margin-bottom:1.25rem;">
+  <div class="glass-panel glow-border">
+    <strong>3D Dynamic Multi-Node Fiber Topology Twin</strong>
+    <div id="net-viewport" class="twin-viewport" style="height:330px;margin-top:0.65rem;"></div>
+    <div class="sci-callout" style="margin-top:0.7rem;font-size:0.84rem;">
+      <strong>What am I looking at?</strong> Live 3D topology built directly from your active node list: Orange = Alice, Cyan = Trusted Relays (including any Relay nodes you add!), Emerald = Bob, Red = Offline node. Golden spheres animate XOR key-relay handoffs along active fiber links.
+    </div>
+  </div>
+
+  <div class="glass-panel">
+    <h3 style="margin-top:0;">Topology &amp; Route Controls</h3>
+    <div class="grid-2">
+      <div class="form-group"><label>Source Node</label><select id="net-source" class="form-control"></select></div>
+      <div class="form-group"><label>Destination Node</label><select id="net-target" class="form-control"></select></div>
+    </div>
+    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.85rem;">
+      <button id="net-add-node" class="btn btn-secondary btn-sm" type="button">+ Add Trusted Relay Node</button>
+      <button id="net-remove-node" class="btn btn-secondary btn-sm" type="button">- Remove Last Added Node</button>
+      <button id="net-run-btn" class="btn btn-primary btn-sm" type="button">Simulate Key Relay Along Route</button>
+    </div>
+    <div id="net-nodes-list" style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.85rem;"></div>
+    <div id="net-trust-warning" class="sci-callout warn"></div>
+  </div>
+</div>
+
+<div class="glass-panel">
+  <h3 style="margin-top:0;">Hop-by-Hop Key Establishment &amp; XOR Relay Log</h3>
+  <div class="data-table-wrap">
+    <table class="qtable">
+      <thead><tr><th>Hop</th><th>Link</th><th>Distance</th><th>QBER (%)</th><th>Link Key Bits</th><th>Relay Token</th><th>Status</th></tr></thead>
+      <tbody id="net-hops-tbody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  let nodes = {{ initial_nodes_json|safe }};
+  let links = {{ initial_links_json|safe }};
+  const twin = window.QSLab.createTwinScene(document.getElementById('net-viewport'), 'network_dynamic_topology', { nodes, links });
+
+  function syncSelectors() {
+    const src = document.getElementById('net-source');
+    const tgt = document.getElementById('net-target');
+    const prevS = src.value || 'Alice';
+    const prevT = tgt.value || 'Bob';
+    src.innerHTML = nodes.map((n) => `<option value="${n.id}">${n.id}</option>`).join('');
+    tgt.innerHTML = nodes.map((n) => `<option value="${n.id}">${n.id}</option>`).join('');
+    src.value = prevS;
+    tgt.value = prevT;
+
+    document.getElementById('net-nodes-list').innerHTML = nodes.map((n) => `
+      <button type="button" class="btn btn-secondary btn-sm node-toggle" data-id="${n.id}">
+        ${n.id} (${n.status})
+      </button>
+    `).join('');
+    document.querySelectorAll('.node-toggle').forEach((b) => {
+      b.addEventListener('click', () => {
+        const nd = nodes.find((x) => x.id === b.dataset.id);
+        if (nd) nd.status = nd.status === 'online' ? 'offline' : 'online';
+        syncSelectors();
+      });
+    });
+    twin?.updateData({ nodes, links });
+  }
+
+  function renderSim(data) {
+    document.getElementById('net-trust-warning').textContent = data.trust_warning || data.error || '';
+    const tbody = document.getElementById('net-hops-tbody');
+    if (!data.hops || data.hops.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7">${data.error || 'No route available.'}</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = data.hops.map((h) => `
+      <tr class="${h.aborted ? 'row-error' : 'row-match'}">
+        <td>Hop ${h.hop_index}</td>
+        <td><strong>${h.from}</strong> &rarr; <strong>${h.to}</strong></td>
+        <td>${h.distance_m} m</td>
+        <td>${h.qber_pct}%</td>
+        <td>${h.final_link_key_bits} bits</td>
+        <td class="mono">${h.encrypted_relay_token_preview}</td>
+        <td>${h.link_status}</td>
+      </tr>
+    `).join('');
+  }
+
+  document.getElementById('net-add-node').addEventListener('click', () => {
+    const idx = nodes.length + 1;
+    const newId = `Relay-${idx}`;
+    nodes.push({ id: newId, role: 'trusted_relay', x: 50, y: 40, status: 'online', trusted: true });
+    links.push({ from: 'Charlie', to: newId, distance_m: 15.0, noise: 0.01, eve: 0.0 });
+    links.push({ from: newId, to: 'Bob', distance_m: 15.0, noise: 0.01, eve: 0.0 });
+    syncSelectors();
+  });
+
+  document.getElementById('net-remove-node').addEventListener('click', () => {
+    if (nodes.length <= 3) return;
+    const removed = nodes.pop();
+    links = links.filter((l) => l.from !== removed.id && l.to !== removed.id);
+    syncSelectors();
+  });
+
+  document.getElementById('net-run-btn').addEventListener('click', async () => {
+    const res = await window.QSLab.postJSON('/network/api/simulate/', {
+      nodes,
+      links,
+      source: document.getElementById('net-source').value,
+      target: document.getElementById('net-target').value,
+      qubits_per_hop: 96,
+    });
+    renderSim(res);
+  });
+
+  syncSelectors();
+  renderSim({{ initial_sim_json|safe }});
+});
+</script>
+{% endblock %}

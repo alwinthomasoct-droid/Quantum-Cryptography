@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="badge badge-cyan">Statistical QBER Analytics Centre</span>
+    <h1>QBER Sweeps, Thresholds &amp; Scientific Graph Interpretation</h1>
+    <p class="page-subtitle">Run multi-trial BB84 parameter sweeps and inspect every graph with complete axis, variable, shape, and security explanations.</p>
+  </div>
+</div>
+
+<!-- QBER Calculator & Sweep Controls -->
+<div class="grid-2" style="margin-bottom:1.25rem;">
+  <div class="glass-panel">
+    <h3 style="margin-top:0;">Instant QBER Calculator</h3>
+    <div class="grid-2">
+      <div class="form-group"><label>Checked Sample Bits ($N_{\text{sample}}$)</label><input id="calc-sample" type="number" min="1" value="50" class="form-control" /></div>
+      <div class="form-group"><label>Bit Mismatches ($N_{\text{err}}$)</label><input id="calc-err" type="number" min="0" value="3" class="form-control" /></div>
+    </div>
+    <div id="calc-output" class="stat-card mono" style="font-size:0.88rem;">QBER = 6.00% • Below 11% Shor-Preskill bound</div>
+  </div>
+
+  <div class="glass-panel">
+    <h3 style="margin-top:0;">Multi-Trial Sweep Configuration</h3>
+    <form id="qber-form">
+      <div class="grid-3">
+        <div class="form-group"><label>Qubits/Trial</label><input id="qber-qubits" type="number" min="24" max="512" value="96" class="form-control" /></div>
+        <div class="form-group"><label>Trials/Point</label><input id="qber-trials" type="number" min="2" max="20" value="6" class="form-control" /></div>
+        <div class="form-group"><label>Baseline Noise</label><input id="qber-noise" type="number" min="0" max="0.2" step="0.01" value="0.02" class="form-control" /></div>
+      </div>
+      <button class="btn btn-primary" type="submit">Compute Multi-Trial Analytics</button>
+      <label style="margin-left:0.65rem;font-size:0.84rem;"><input id="qber-save" type="checkbox" /> Save Report</label>
+    </form>
+  </div>
+</div>
+
+<div class="glass-panel glow-border" style="margin-bottom:1.25rem;">
+  <h3 style="margin-top:0;">3D Shor-Preskill Secret Key Cliff (11% QBER Cutoff)</h3>
+  <div id="qber-viewport" class="twin-viewport" style="height:240px;"></div>
+  <div class="sci-callout" style="margin-top:0.65rem;font-size:0.84rem;">
+    <strong>What am I looking at?</strong> The emerald curve traces remaining secret key rate $1 - 2H_2(\text{QBER})$. The glowing red vertical barrier marks the 11% Shor-Preskill cliff—whenever the sliding telemetry orb crosses right of the red wall, secret key capacity drops to zero and turns red!
+  </div>
+</div>
+
+<!-- Graph 1 + Mandatory Scientific Explanation -->
+<div class="glass-panel" style="margin-bottom:1.25rem;">
+  <h3 style="margin-top:0;">Graph 1: QBER vs. Eve Interception Probability ($p_{\text{eve}}$)</h3>
+  <div id="chart-eve-sweep" style="height:310px;"></div>
+  <div class="sci-callout" style="margin-top:0.85rem;">
+    <strong>Scientific Graph Interpretation:</strong>
+    <ul style="margin:0.35rem 0 0;padding-left:1.2rem;font-size:0.88rem;">
+      <li><strong>X-Axis:</strong> Eve's interception probability $p_{\text{eve}} \in [0, 1]$, representing the fraction of transmitted qubits intercepted and resent by Eve.</li>
+      <li><strong>Y-Axis:</strong> Measured Quantum Bit Error Rate ($\text{QBER} = N_{\text{err}} / N_{\text{sifted}} \times 100\%$), averaged over multiple Monte Carlo trials with $\pm 1\sigma$ error bars.</li>
+      <li><strong>Curve Shape &amp; Trend:</strong> Linear upward slope starting near the baseline channel noise and climbing toward $\approx 25\%$ at $p_{\text{eve}} = 1.0$, matching $\text{QBER} \approx p_{\text{noise}} + (1-2p_{\text{noise}})\cdot 0.25 p_{\text{eve}}$.</li>
+      <li><strong>Conclusion:</strong> Once the curve crosses the dashed $11\%$ Shor-Preskill boundary, asymptotic secret key rate drops to zero and the protocol aborts.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="glass-panel">
+    <h3 style="margin-top:0;">Graph 2: Asymptotic Secret Key Rate vs. $p_{\text{eve}}$</h3>
+    <div id="chart-key-rate" style="height:260px;"></div>
+    <div class="sci-callout" style="margin-top:0.75rem;font-size:0.85rem;">
+      <strong>Axes &amp; Trend:</strong> X-axis = $p_{\text{eve}}$; Y-axis = final secret key bits per transmitted qubit ($r_{\text{sec}}$). The curve decays smoothly as $1 - 2H_2(\text{QBER})$ shrinks and hits 0 once QBER exceeds $11\%$.
+    </div>
+  </div>
+  <div class="glass-panel">
+    <h3 style="margin-top:0;">Graph 3: Trial-by-Trial QBER Distribution ($p_{\text{eve}}=0$ vs $1.0$)</h3>
+    <div id="chart-dist" style="height:260px;"></div>
+    <div class="sci-callout" style="margin-top:0.75rem;font-size:0.85rem;">
+      <strong>Axes &amp; Trend:</strong> X-axis = QBER (%) bins across 20 independent trials; Y-axis = frequency count. Clean channel trials cluster tightly near baseline noise, whereas full-attack trials cluster cleanly around $25\%$, demonstrating statistical separability at sufficient sample size.
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  window.QSLab.createTwinScene(document.getElementById('qber-viewport'), 'qber_shor_preskill_cliff');
+  const sIn = document.getElementById('calc-sample');
+  const eIn = document.getElementById('calc-err');
+  function updateCalc() {
+    const n = Math.max(1, parseInt(sIn.value || '1', 10));
+    const err = Math.max(0, Math.min(n, parseInt(eIn.value || '0', 10)));
+    const q = (err / n) * 100;
+    document.getElementById('calc-output').innerHTML =
+      `QBER = ${err}/${n} = <strong>${q.toFixed(2)}%</strong> • ` +
+      (q > 11 ? '<span style="color:#f87171;">ABOVE 11% LIMIT — ABORT</span>' : '<span style="color:#34d399;">BELOW 11% LIMIT — PROCEED TO RECONCILIATION</span>');
+  }
+  sIn.addEventListener('input', updateCalc);
+  eIn.addEventListener('input', updateCalc);
+
+  function renderAnalytics(data) {
+    const sw = data.eve_sweep;
+    Plotly.newPlot('chart-eve-sweep', [
+      {
+        x: sw.x_eve_prob, y: sw.y_qber_mean_pct,
+        error_y: { type: 'data', array: sw.y_qber_std_pct, visible: true },
+        name: 'Simulated Mean QBER (±1σ)', mode: 'lines+markers', line: { color: '#00e5ff', width: 3 }
+      },
+      {
+        x: sw.x_eve_prob, y: sw.y_theoretical_pct,
+        name: 'Theoretical Model', mode: 'lines', line: { color: '#a78bfa', dash: 'dot' }
+      }
+    ], {
+      margin: { t: 20, r: 20, l: 50, b: 45 },
+      paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: '#94a3b8' },
+      xaxis: { title: 'Eve Interception Probability (p_eve)' }, yaxis: { title: 'QBER (%)' },
+      shapes: [{ type: 'line', x0: 0, x1: 1, y0: 11, y1: 11, line: { color: '#ef4444', dash: 'dash' } }]
+    }, { displayModeBar: false });
+
+    Plotly.newPlot('chart-key-rate', [{
+      x: sw.x_eve_prob, y: sw.y_secret_key_rate, type: 'scatter', mode: 'lines+markers',
+      fill: 'tozeroy', line: { color: '#10b981' }
+    }], {
+      margin: { t: 16, r: 16, l: 50, b: 42 },
+      paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: '#94a3b8' },
+      xaxis: { title: 'p_eve' }, yaxis: { title: 'Secret Bits / Qubit' }
+    }, { displayModeBar: false });
+
+    Plotly.newPlot('chart-dist', [
+      { x: data.trial_distributions.baseline_qber_pct, type: 'histogram', name: 'Baseline (Eve=0)', opacity: 0.7, marker: { color: '#10b981' } },
+      { x: data.trial_distributions.attacked_qber_pct, type: 'histogram', name: 'Attacked (Eve=1)', opacity: 0.7, marker: { color: '#ef4444' } },
+    ], {
+      barmode: 'overlay',
+      margin: { t: 16, r: 16, l: 45, b: 42 },
+      paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { color: '#94a3b8' },
+      xaxis: { title: 'QBER (%)' }, yaxis: { title: 'Trial Count' }
+    }, { displayModeBar: false });
+  }
+
+  renderAnalytics({{ initial_json|safe }});
+  document.getElementById('qber-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const res = await window.QSLab.postJSON('/qber-analytics/api/analyze/', {
+      num_qubits: parseInt(document.getElementById('qber-qubits').value, 10),
+      trials_per_point: parseInt(document.getElementById('qber-trials').value, 10),
+      channel_noise: parseFloat(document.getElementById('qber-noise').value),
+      save_record: document.getElementById('qber-save').checked,
+    });
+    renderAnalytics(res);
+  });
+});
+</script>
+{% endblock %}

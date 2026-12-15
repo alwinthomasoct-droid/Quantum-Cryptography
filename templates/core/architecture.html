@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="badge badge-cyan">System Documentation</span>
+    <h1>Architecture, Protocol Flows &amp; Reference Visual Mapping</h1>
+    <p class="page-subtitle">How the modular Django backend, pure-Python simulation engine, interactive 3D twins, and reference graphics connect.</p>
+  </div>
+</div>
+
+<div class="glass-panel" style="margin-bottom:1.5rem;">
+  <h2 style="margin-top:0;">1. Modular System Architecture</h2>
+  <svg viewBox="0 0 920 260" style="width:100%;max-width:920px;display:block;margin:0 auto;">
+    <defs>
+      <marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+        <polygon points="0 0, 8 3, 0 6" fill="#00e5ff" />
+      </marker>
+    </defs>
+    <rect x="20" y="30" width="210" height="200" rx="12" fill="rgba(0,229,255,0.08)" stroke="#00e5ff" />
+    <text x="125" y="58" fill="#00e5ff" font-size="13" font-weight="bold" text-anchor="middle">FRONTEND LAYER</text>
+    <text x="125" y="88" fill="#e2e8f0" font-size="11" text-anchor="middle">• Three.js 3D Digital Twins</text>
+    <text x="125" y="114" fill="#e2e8f0" font-size="11" text-anchor="middle">• Plotly.js QBER Graphs</text>
+    <text x="125" y="140" fill="#e2e8f0" font-size="11" text-anchor="middle">• KaTeX Math Rendering</text>
+    <text x="125" y="166" fill="#e2e8f0" font-size="11" text-anchor="middle">• Web Speech TTS &amp; Mic</text>
+    <text x="125" y="192" fill="#e2e8f0" font-size="11" text-anchor="middle">• Floating AI Tutor Drawer</text>
+
+    <line x1="230" y1="130" x2="325" y2="130" stroke="#00e5ff" stroke-width="2" marker-end="url(#arr)" />
+
+    <rect x="330" y="30" width="240" height="200" rx="12" fill="rgba(139,92,246,0.1)" stroke="#8b5cf6" />
+    <text x="450" y="58" fill="#c4b5fd" font-size="13" font-weight="bold" text-anchor="middle">DJANGO MODULAR APPS</text>
+    <text x="450" y="88" fill="#e2e8f0" font-size="11" text-anchor="middle">core • fundamentals • digital_twins</text>
+    <text x="450" y="114" fill="#e2e8f0" font-size="11" text-anchor="middle">protocols • security_lab • qrng_lab</text>
+    <text x="450" y="140" fill="#e2e8f0" font-size="11" text-anchor="middle">qber_analytics • secure_comm</text>
+    <text x="450" y="166" fill="#e2e8f0" font-size="11" text-anchor="middle">network_lab • reports • ai_assistant</text>
+    <text x="450" y="196" fill="#94a3b8" font-size="10" text-anchor="middle">SQLite / PostgreSQL + Backend .env Keys</text>
+
+    <line x1="570" y1="130" x2="665" y2="130" stroke="#00e5ff" stroke-width="2" marker-end="url(#arr)" />
+
+    <rect x="670" y="30" width="230" height="200" rx="12" fill="rgba(16,185,129,0.09)" stroke="#10b981" />
+    <text x="785" y="58" fill="#34d399" font-size="13" font-weight="bold" text-anchor="middle">SIMULATION ENGINE</text>
+    <text x="785" y="88" fill="#e2e8f0" font-size="11" text-anchor="middle">• quantum_math.py (Born / Bloch)</text>
+    <text x="785" y="114" fill="#e2e8f0" font-size="11" text-anchor="middle">• bb84.py, b92.py, e91.py</text>
+    <text x="785" y="140" fill="#e2e8f0" font-size="11" text-anchor="middle">• qrng.py (SciPy NIST tests)</text>
+    <text x="785" y="166" fill="#e2e8f0" font-size="11" text-anchor="middle">• trusted_network.py</text>
+    <text x="785" y="192" fill="#e2e8f0" font-size="11" text-anchor="middle">• crypto_utils.py (HKDF+AES-GCM)</text>
+  </svg>
+</div>
+
+<div class="glass-panel" style="margin-bottom:1.5rem;">
+  <h2 style="margin-top:0;">2. QKD &amp; Secure Communication End-to-End Flow</h2>
+  <p style="font-size:0.9rem;color:var(--text-secondary);">
+    Quantum transmission &rarr; Basis sifting &rarr; Error check (QBER &le; 11%) &rarr; Block parity reconciliation &rarr;
+    SHA-256 privacy amplification &rarr; HKDF-SHA256 key derivation &rarr; AES-256-GCM authenticated ciphertext.
+  </p>
+</div>
+
+<div class="glass-panel">
+  <h2 style="margin-top:0;">3. Reference Image Visual Mapping</h2>
+  <div class="grid-2">
+    <div class="stat-card">
+      <img src="{% static 'images/references/ref_01_quantum_safe_hud.jpg' %}" alt="Reference 01 Quantum Safe HUD" style="width:100%;border-radius:8px;margin-bottom:0.6rem;" />
+      <strong>Reference 01 &rarr; Home HUD, QBER &amp; QRNG Telemetry</strong>
+      <p style="font-size:0.84rem;color:var(--text-secondary);">Circular Quantum-Safe vs Exposure Risk radial gauges and dark telemetry cards across Home, Twin 11, and QBER Analytics.</p>
+    </div>
+    <div class="stat-card">
+      <img src="{% static 'images/references/ref_02_holo_lab.jpg' %}" alt="Reference 02 Holographic Lab" style="width:100%;border-radius:8px;margin-bottom:0.6rem;" />
+      <strong>Reference 02 &rarr; Cover Page 3D Holographic Chamber</strong>
+      <p style="font-size:0.84rem;color:var(--text-secondary);">Animated Three.js cylindrical cyan hologram, central geodesic sphere, orbiting polyhedron, particle fountain, and server ring.</p>
+    </div>
+    <div class="stat-card">
+      <img src="{% static 'images/references/ref_03_isometric_network.jpg' %}" alt="Reference 03 Isometric Network" style="width:100%;border-radius:8px;margin-bottom:0.6rem;" />
+      <strong>Reference 03 &rarr; Trusted-Node Network Lab &amp; Twin 12</strong>
+      <p style="font-size:0.84rem;color:var(--text-secondary);">Rotatable 3D isometric building cutaway with Alice (coral), Charlie relay (cyan), Bob (emerald), and glowing optical fiber links.</p>
+    </div>
+    <div class="stat-card">
+      <img src="{% static 'images/references/ref_04_bb84_eavesdrop.jpg' %}" alt="Reference 04 BB84 Eavesdropping" style="width:100%;border-radius:8px;margin-bottom:0.6rem;" />
+      <strong>Reference 04 &rarr; BB84 3-Stage Optical Tube &amp; Security Lab</strong>
+      <p style="font-size:0.84rem;color:var(--text-secondary);">3D waveguide tube with Alice transmitter, ↑↓↗↘ polarization states, central Eve interceptor collapse, and Bob error detection.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

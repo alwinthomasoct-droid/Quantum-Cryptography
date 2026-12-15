@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="badge badge-cyan">Reproducible Scientific Ledger</span>
+    <h1>Research &amp; Experiment Reports</h1>
+    <p class="page-subtitle">Inspect saved experiment parameters, seeds, engine versions, compare runs, or export CSV and PDF technical reports.</p>
+  </div>
+  <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+    <a class="btn btn-secondary btn-sm" href="{% url 'reports:compare' %}">Compare Experiments</a>
+    <a class="btn btn-primary btn-sm" href="{% url 'reports:export_csv' %}">Export All CSV</a>
+  </div>
+</div>
+
+<!-- Sample Presets -->
+<div class="glass-panel" style="margin-bottom:1.25rem;">
+  <h3 style="margin-top:0;">Pre-Configured Sample Experiment Presets</h3>
+  <div class="grid-4">
+    {% for s in samples %}
+    <div class="stat-card">
+      <span class="badge badge-violet">{{ s.protocol }}</span>
+      <div style="font-weight:700;margin:0.4rem 0 0.25rem;font-size:0.9rem;">{{ s.name }}</div>
+      <p style="font-size:0.8rem;color:var(--text-secondary);">{{ s.description }}</p>
+      <button type="button" class="btn btn-secondary btn-sm run-sample-btn"
+        data-protocol="{{ s.protocol }}"
+        data-name="{{ s.name }}"
+        data-params='{{ s.json_str }}'>Run &amp; Log Preset</button>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Filter & Records Table -->
+<div class="glass-panel">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:0.85rem;">
+    <h3 style="margin:0;">Recorded Experiment History</h3>
+    <form method="get" style="display:flex;gap:0.45rem;">
+      <select name="protocol" class="form-control" style="width:auto;">
+        <option value="">All Protocols</option>
+        {% for code, label in protocol_choices %}
+          <option value="{{ code }}" {% if protocol_filter == code %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-secondary btn-sm" type="submit">Filter</button>
+    </form>
+  </div>
+
+  <div class="data-table-wrap">
+    <table class="qtable">
+      <thead>
+        <tr><th>ID</th><th>Protocol</th><th>Title</th><th>Qubits/Pairs</th><th>Noise</th><th>Eve</th><th>Sifted</th><th>QBER (%)</th><th>Final Bits</th><th>Seed</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for rec in records %}
+        <tr>
+          <td>#{{ rec.id }}</td>
+          <td><span class="badge badge-cyan">{{ rec.protocol }}</span></td>
+          <td>{{ rec.title }}</td>
+          <td>{{ rec.num_qubits }}</td>
+          <td>{{ rec.noise_prob }}</td>
+          <td>{{ rec.eve_prob }}</td>
+          <td>{{ rec.sifted_length }}</td>
+          <td>{{ rec.qber_pct }}%</td>
+          <td>{{ rec.final_key_bits }}</td>
+          <td class="mono">{{ rec.seed }}</td>
+          <td><a class="btn btn-secondary btn-sm" href="{% url 'reports:export_pdf' rec.id %}">PDF</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="11">No saved experiments yet. Run a preset above or check "Save Run to Reports" in any lab.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.run-sample-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const proto = btn.dataset.protocol;
+      const name = btn.dataset.name;
+      const params = JSON.parse(btn.dataset.params);
+      params.save_record = true;
+      params.title = name;
+      let url = '/protocols/api/run-bb84/';
+      if (proto === 'B92') url = '/protocols/api/run-b92/';
+      if (proto === 'E91') url = '/protocols/api/run-e91/';
+      await window.QSLab.postJSON(url, params);
+      window.location.reload();
+    });
+  });
+});
+</script>
+{% endblock %}

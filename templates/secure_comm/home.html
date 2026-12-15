@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <span class="badge badge-emerald">Practical Cryptography Workflow</span>
+    <h1>Secure Communication Centre (QKD + AES-256-GCM)</h1>
+    <p class="page-subtitle">
+      Distill a privacy-amplified QKD key, derive an AES-256 key via HKDF-SHA256, encrypt a real message with a 96-bit nonce, and verify authenticated decryption.
+    </p>
+  </div>
+</div>
+
+<div class="sci-callout">
+  <strong>Security Principle:</strong> QKD is <em>key distribution</em>, not bulk encryption. Unprocessed sifted BB84 bits are NEVER fed straight into AES—this lab enforces QBER checking (&le;11%), block parity reconciliation, SHA-256 privacy amplification, and HKDF-SHA256 key derivation before AES-256-GCM encryption.
+</div>
+
+<div class="glass-panel glow-border" style="margin-bottom:1.25rem;">
+  <strong>3D AES-256-GCM Armored Capsule &amp; 96-Bit Nonce Seal</strong>
+  <div id="comm-viewport" class="twin-viewport" style="height:220px;margin-top:0.55rem;"></div>
+  <div class="sci-callout" style="margin-top:0.65rem;font-size:0.84rem;">
+    <strong>What am I looking at?</strong> Center octahedron = Your secret message core. Orbiting cyan ring = Fresh 96-bit unique IV/nonce. Outer emerald icosahedron cage = 128-bit GCM authentication tag protecting confidentiality &amp; integrity (turns crimson if QKD aborts or blocks encryption).
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="glass-panel">
+    <h3 style="margin-top:0;">Step 1 &amp; 2: Establish QKD Key &amp; Encrypt Message</h3>
+    <form id="comm-enc-form">
+      <div class="grid-3">
+        <div class="form-group"><label>Qubits Sent</label><input id="comm-qubits" type="number" min="128" max="1024" value="256" class="form-control" /></div>
+        <div class="form-group"><label>Eve Intercept</label><input id="comm-eve" type="number" min="0" max="1" step="0.1" value="0.0" class="form-control" /></div>
+        <div class="form-group"><label>Channel Noise</label><input id="comm-noise" type="number" min="0" max="0.2" step="0.01" value="0.01" class="form-control" /></div>
+      </div>
+      <div class="form-group">
+        <label>Confidential Message from Alice to Bob</label>
+        <textarea id="comm-msg" rows="3" class="form-control">Transfer authorization #4092: Quantum telemetry verified nominal.</textarea>
+      </div>
+      <div class="form-group">
+        <label>Associated Authenticated Data (AAD Header)</label>
+        <input id="comm-aad" type="text" value="QSLAB-AUTH-V1" class="form-control" />
+      </div>
+      <button class="btn btn-primary" type="submit">Run QKD + Derive Key + Encrypt (AES-256-GCM)</button>
+    </form>
+    <div id="comm-qkd-status" class="sci-callout" style="margin-top:0.9rem;display:none;"></div>
+  </div>
+
+  <div class="glass-panel">
+    <h3 style="margin-top:0;">Step 3 &amp; 4: Transmitted Ciphertext &amp; Bob's Decryption</h3>
+    <div id="comm-cipher-box" class="stat-card mono" style="font-size:0.8rem;word-break:break-all;margin-bottom:0.9rem;">
+      Run Step 1 to generate ciphertext and 96-bit IV/nonce.
+    </div>
+    <button id="comm-dec-btn" class="btn btn-primary" type="button" disabled>Decrypt &amp; Authenticate at Bob</button>
+    <div id="comm-plain-out" class="stat-card" style="margin-top:0.9rem;display:none;"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const commTwin = window.QSLab.createTwinScene(document.getElementById('comm-viewport'), 'secure_comm_capsule');
+  let latestTx = null;
+
+  document.getElementById('comm-enc-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const res = await window.QSLab.postJSON('/secure-comm/api/establish-and-encrypt/', {
+      num_qubits: parseInt(document.getElementById('comm-qubits').value, 10),
+      eve_intercept_prob: parseFloat(document.getElementById('comm-eve').value),
+      channel_noise_prob: parseFloat(document.getElementById('comm-noise').value),
+      message: document.getElementById('comm-msg').value,
+      aad: document.getElementById('comm-aad').value,
+    });
+
+    const st = document.getElementById('comm-qkd-status');
+    st.style.display = 'block';
+    const decBtn = document.getElementById('comm-dec-btn');
+
+    if (!res.established) {
+      commTwin?.updateData({ secured: false });
+      st.className = 'sci-callout warn';
+      st.textContent = res.reason + ` (Measured QBER: ${res.qkd.metrics.qber_estimated_pct}%)`;
+      document.getElementById('comm-cipher-box').textContent = 'Encryption blocked — no secure key established.';
+      decBtn.disabled = true;
+      latestTx = null;
+      return;
+    }
+
+    st.className = 'sci-callout';
+    commTwin?.updateData({ secured: true });
+    st.innerHTML = `<strong>Key Established!</strong> QBER=${res.qkd.metrics.qber_estimated_pct}% | Final QKD Bits=${res.qkd.metrics.final_secret_key_bits} | KDF=${res.key_management.kdf} | Key Fingerprint=${res.key_management.key_fingerprint}`;
+    latestTx = res.transmission;
+    document.getElementById('comm-cipher-box').innerHTML =
+      `Cipher: ${latestTx.cipher}<br>` +
+      `IV/Nonce (Base64): ${latestTx.nonce_b64}<br>` +
+      `AAD: ${latestTx.aad}<br>` +
+      `Ciphertext + GCM Tag (Base64): ${latestTx.ciphertext_b64}`;
+    decBtn.disabled = false;
+  });
+
+  document.getElementById('comm-dec-btn').addEventListener('click', async () => {
+    if (!latestTx) return;
+    const res = await window.QSLab.postJSON('/secure-comm/api/decrypt/', latestTx);
+    const out = document.getElementById('comm-plain-out');
+    out.style.display = 'block';
+    out.innerHTML = res.decrypted
+      ? `<span class="badge badge-emerald">Authentication Tag Verified</span><p style="margin:0.5rem 0 0;"><strong>Recovered Plaintext:</strong> ${res.plaintext}</p>`
+      : `<span class="badge badge-crimson">Failed</span><p>${res.error}</p>`;
+  });
+});
+</script>
+{% endblock %}
